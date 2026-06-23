@@ -82,7 +82,7 @@
     <input type="text" placeholder="ID (ej: refresco-cola)" bind:value={newId} />
     <input type="text" placeholder="Nombre Público (ej: Refresco de Cola)" bind:value={newName} />
     <input type="number" placeholder="Precio" bind:value={newPrice} min="0" />
-    <button on:click={agregarProducto}>Guardar Producto</button>
+    <button onclick={agregarProducto}>Guardar Producto</button>
   </div>
 
   <div class="lista-productos">
@@ -99,7 +99,7 @@
         <input 
         type="number"
         value={prod.price || 0}
-        on:change={(e) => actualizarPrecio(prod.id, Number(e.currentTarget.value))}
+        onchange={(e) => actualizarPrecio(prod.id, Number(e.currentTarget.value))}
         min="0"
         />
        </div>
@@ -107,10 +107,10 @@
         <div class="controles">
           <button 
             class="btn-toggle {prod.enabled ? 'on' : 'off'}" 
-            on:click={() => toggleHabilitado(prod.id, prod.enabled)}>
+            onclick={() => toggleHabilitado(prod.id, prod.enabled)}>
             {prod.enabled ? 'Habilitado' : 'Oculto'}
           </button>
-          <button class="btn-eliminar" on:click={() => eliminarProducto(prod.id)}>🗑️</button>
+          <button class="btn-eliminar" onclick={() => eliminarProducto(prod.id)}>🗑️</button>
         </div>
       </div>
     {/each}
