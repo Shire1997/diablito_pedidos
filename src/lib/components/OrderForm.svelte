@@ -88,7 +88,7 @@
     <div class="productos-rapidos">
       {#each $menuProducts as producto}
         {#if producto.enabled}
-          <button on:click={() => agregarAlCarrito(producto.id, producto.name, producto.price)}>
+          <button onclick={() => agregarAlCarrito(producto.id, producto.name, producto.price)}>
             + {producto.name}
           </button>
         {/if}
@@ -106,9 +106,9 @@
             <span class="item-name">{item.name}</span>
             
             <div class="item-controls">
-              <button class="btn-qty" on:click={() => disminuirCantidad(item.productId)}>-</button>
+              <button class="btn-qty" onclick={() => disminuirCantidad(item.productId)}>-</button>
               <span class="qty">{item.quantity}</span>
-              <button class="btn-qty" on:click={() => agregarAlCarrito(item.productId, item.name, item.price)}>+</button>
+              <button class="btn-qty" onclick={() => agregarAlCarrito(item.productId, item.name, item.price)}>+</button>
             </div>
             
             <span class="item-total">${item.quantity * item.price}</span>
@@ -125,8 +125,8 @@
     </div>
 
     <div class="acciones">
-      <button class="btn-cancelar" on:click={onClose}>Cancelar</button>
-      <button class="btn-guardar" on:click={guardarComanda}>Enviar a Cocina</button>
+      <button class="btn-cancelar" onclick={onClose}>Cancelar</button>
+      <button class="btn-guardar" onclick={guardarComanda}>Enviar a Cocina</button>
     </div>
   </div>
 </div>
