@@ -1,84 +1,112 @@
 <script lang="ts">
   import { filteredOrders, orderBy, selectedProductFilter, menuProducts } from '$lib/ordersStore';
   import { db } from '$lib/db';
-import OrderForm from '$lib/components/OrderForm.svelte';
-  
-  // Variable de estado para controlar si el modal se muestra o no
+  import OrderForm from '$lib/components/OrderForm.svelte';
+  import { onMount } from 'svelte';
+  import { liveQuery } from 'dexie'; // <--- IMPORTANTE: Agrega esto
+
   let mostrarFormulario = $state(false);
+  let appState = $state({ modo: 'shopper' });
+  let ordenesCocina = $state([]);
 
   function toggleOrden() {
     $orderBy = $orderBy === 'deliveryAt' ? 'createdAt' : 'deliveryAt';
   }
 
-  // Formateador simple de hora
   function formatTime(ms: number) {
     return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
-</script>
 
+  onMount(() => {
+    const subscription = liveQuery(() => 
+      db.orders.where('status').equals('creada').toArray()
+    ).subscribe({
+      next: (result) => ordenesCocina = result,
+      error: (error) => console.error(error)
+    });
+    return () => subscription.unsubscribe();
+  });
+</script>
 <div class="header">
-  <div style="display: flex; justify-content: space-between; align-items: center;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
     <h1>Diablito Burger</h1>
     <a href="/productos" style="color: white; font-weight: bold; text-decoration: none;">⚙️ Menú</a>
   </div>
 
-  <div class="filtros">
-    <button 
-      class:activo={$selectedProductFilter === 'todos'} 
-      on:click={() => $selectedProductFilter = 'todos'}>Todos</button>
-      
-    {#each $menuProducts as producto}
-      {#if producto.enabled}
-        <button 
-          class:activo={$selectedProductFilter === producto.id} 
-          on:click={() => $selectedProductFilter = producto.id}>{producto.name}</button>
-      {/if}
-    {/each}
-  </div>
-
-  <div class="ordenacion">
-    <button on:click={toggleOrden}>
-      Ordenar por: {$orderBy === 'deliveryAt' ? 'Hora de Entrega' : 'Hora de Creación'}
-    </button>
+  <div class="modo-switcher">
+    <button class:active={appState.modo === 'shopper'} onclick={() => appState.modo = 'shopper'}>🛵 Shopper</button>
+    <button class:active={appState.modo === 'chef'} onclick={() => appState.modo = 'chef'}>👨‍🍳 Chef</button>
   </div>
 </div>
+
+{#if appState.modo === 'shopper'}
+  <section class="vista-shopper">
+    <div class="filtros">
+      <button class:activo={$selectedProductFilter === 'todos'} onclick={() => $selectedProductFilter = 'todos'}>Todos</button>
+      {#each $menuProducts as producto}
+        {#if producto.enabled}
+          <button class:activo={$selectedProductFilter === producto.id} onclick={() => $selectedProductFilter = producto.id}>{producto.name}</button>
+        {/if}
+      {/each}
+    </div>
+
+    <div class="ordenacion">
+      <button onclick={toggleOrden}>Ordenar por: {$orderBy === 'deliveryAt' ? 'Hora de Entrega' : 'Hora de Creación'}</button>
+    </div>
 
 <div class="lista-comandas">
-  {#if $filteredOrders.length === 0}
-    <div class="empty-state">No hay pedidos pendientes. ¡A vender!</div>
-  {:else}
-    {#each $filteredOrders as order (order.id)}
-      <div class="tarjeta-comanda">
-        <div class="comanda-header">
-          <strong>{order.clientName}</strong>
-          <span class="hora-entrega">Entrega: {formatTime(order.deliveryAt)}</span>
-        </div>
-        
-        <ul class="items">
-          {#each order.items as item}
-            <li>{item.quantity}x {item.name}</li>
-          {/each}
-        </ul>
-
-        {#if order.observations}
-          <div class="observaciones">
-            <strong>Ojo:</strong> {order.observations}
+      {#each $filteredOrders as order (order.id)}
+        <div class="tarjeta-comanda estado-{order.status}">
+          <div class="comanda-header">
+            <strong>{order.clientName}</strong>
+            <span class="hora-entrega">Entrega: {formatTime(order.deliveryAt)}</span>
           </div>
-        {/if}
-        
-        <div class="comanda-footer">
-          <span class="total">${order.totalCost}</span>
-          <button class="btn-listo">Marcar Lista</button>
+          
+          <ul class="items">
+            {#each order.items as item}
+              <li>{item.quantity}x {item.name}</li>
+            {/each}
+          </ul>
+
+          {#if order.observations}
+            <div class="observaciones"><strong>Ojo:</strong> {order.observations}</div>
+          {/if}
+          
+          <div class="comanda-footer">
+            <span class="total">${order.totalCost}</span>
+            <div class="acciones-estado">
+              {#if order.status === 'creada'}
+                <button class="btn-cancelar" onclick={() => cambiarEstado(order.id, 'cancelada')}>Cancelar</button>
+                <button class="btn-listo" onclick={() => cambiarEstado(order.id, 'lista')}>¡Listo!</button>
+              {:else if order.status === 'lista'}
+                <button class="btn-entregar" onclick={() => cambiarEstado(order.id, 'entregada')}>Entregar</button>
+              {:else if order.status === 'cancelada'}
+                <span class="etiqueta-roja">Cancelada</span>
+              {/if}
+              <button class="btn-editar" onclick={() => editarOrden(order)}>✏️</button>
+            </div>
+          </div>
         </div>
-      </div>
-    {/each}
-  {/if}
-</div>
+      {/each}
+    </div>
+  </section>
+{/if}
 
-<button class="fab" on:click={() => mostrarFormulario = true}>
-  + Nueva Orden
-</button>
+{:else}
+  <section class="vista-chef">
+    <h2>👨‍🍳 Pedidos en Cocina</h2>
+    <div class="grid-cocina">
+      {#each ordenesCocina as orden}
+        <div class="tarjeta-comanda">
+           <strong>{orden.clientName}</strong>
+           <p>Cocinar: {orden.items.length} items</p>
+        </div>
+      {/each}
+    </div>
+  </section>
+{/if}
 
+<button class="fab" onclick={() => mostrarFormulario = true}>+ Nueva Orden</button>
 {#if mostrarFormulario}
   <OrderForm onClose={() => mostrarFormulario = false} />
 {/if}
@@ -183,4 +211,8 @@ import OrderForm from '$lib/components/OrderForm.svelte';
     font-size: 0.9rem;
     border-left: 3px solid #ef4444;
   }
+
+  .modo-switcher { display: flex; gap: 0.5rem; background: #333; padding: 0.3rem; border-radius: 0.5rem; }
+  .modo-switcher button { background: transparent; color: #999; padding: 0.4rem 0.8rem; }
+  .modo-switcher button.active { background: #dc2626; color: white; }
 </style>
