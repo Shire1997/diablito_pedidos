@@ -5,6 +5,13 @@ import OrderForm from '$lib/components/OrderForm.svelte';
   
   // Variable de estado para controlar si el modal se muestra o no
   let mostrarFormulario = $state(false);
+  let vistaActual = $state('lista');
+
+async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'lista' | 'entregada' | 'cancelada'){
+  if(id){
+    await db.orders.update(id, { status: nuevoEstado});
+  }
+}  
 
   function toggleOrden() {
     $orderBy = $orderBy === 'deliveryAt' ? 'createdAt' : 'deliveryAt';
@@ -17,41 +24,45 @@ import OrderForm from '$lib/components/OrderForm.svelte';
 </script>
 
 <div class="header">
-  <div style="display: flex; justify-content: space-between; align-items: center;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
     <h1>Diablito Burger</h1>
-    <a href="/productos" style="color: white; font-weight: bold; text-decoration: none;">⚙️ Menú</a>
+    <div style="display: flex; gap: 1rem;">
+      <a href="/calendario" style="color: white; font-weight: bold; text-decoration: none;">📅 Calendario</a>
+      <a href="/productos" style="color: white; font-weight: bold; text-decoration: none;">⚙️ Menú</a>
+    </div>
+  </div>
+  
+  <div class="controles-vista">
+    <button class:activo={vistaActual === 'lista'} onclick={() => vistaActual = 'lista'}>📋 Lista</button>
+    <button class:activo={vistaActual === 'cuadricula'} onclick={() => vistaActual = 'cuadricula'}>🔲 Cuadrícula</button>
   </div>
 
   <div class="filtros">
     <button 
       class:activo={$selectedProductFilter === 'todos'} 
-      on:click={() => $selectedProductFilter = 'todos'}>Todos</button>
+      onclick={() => $selectedProductFilter = 'todos'}>Todos</button>
       
     {#each $menuProducts as producto}
       {#if producto.enabled}
         <button 
           class:activo={$selectedProductFilter === producto.id} 
-          on:click={() => $selectedProductFilter = producto.id}>{producto.name}</button>
+          onclick={() => $selectedProductFilter = producto.id}>{producto.name}</button>
       {/if}
     {/each}
   </div>
 
   <div class="ordenacion">
-    <button on:click={toggleOrden}>
+    <button onclick={toggleOrden}>
       Ordenar por: {$orderBy === 'deliveryAt' ? 'Hora de Entrega' : 'Hora de Creación'}
     </button>
   </div>
 </div>
-
-<div class="lista-comandas">
-  {#if $filteredOrders.length === 0}
-    <div class="empty-state">No hay pedidos pendientes. ¡A vender!</div>
-  {:else}
-    {#each $filteredOrders as order (order.id)}
-      <div class="tarjeta-comanda">
+<div class="contenedor-ordenes {vistaActual === 'lista' ? 'lista' : 'cuadricula'}">
+    {#each $filteredOrders as order}
+      <div class="tarjeta-comanda estado-{order.status}">
         <div class="comanda-header">
           <strong>{order.clientName}</strong>
-          <span class="hora-entrega">Entrega: {formatTime(order.deliveryAt)}</span>
+          <span class="hora-entrega">Entrega: {new Date(order.deliveryAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
         </div>
         
         <ul class="items">
@@ -68,14 +79,21 @@ import OrderForm from '$lib/components/OrderForm.svelte';
         
         <div class="comanda-footer">
           <span class="total">${order.totalCost}</span>
-          <button class="btn-listo">Marcar Lista</button>
+          <div class="acciones-estado">
+            {#if order.status === 'creada'}
+              <button class="btn-cancelar" onclick={() => cambiarEstado(order.id, 'cancelada')}>Cancelar</button>
+              <button class="btn-listo" onclick={() => cambiarEstado(order.id, 'lista')}>¡Listo!</button>
+            {:else if order.status === 'lista'}
+              <button class="btn-entregar" onclick={() => cambiarEstado(order.id, 'entregada')}>Entregar</button>
+            {:else if order.status === 'cancelada'}
+              <span class="etiqueta-roja">Cancelada</span>
+            {/if}
+          </div>
         </div>
       </div>
     {/each}
-  {/if}
-</div>
-
-<button class="fab" on:click={() => mostrarFormulario = true}>
+  </div>
+<button class="fab" onclick={() => mostrarFormulario = true}>
   + Nueva Orden
 </button>
 
@@ -183,4 +201,44 @@ import OrderForm from '$lib/components/OrderForm.svelte';
     font-size: 0.9rem;
     border-left: 3px solid #ef4444;
   }
+
+  /* Estilos para el Switch de Vistas */
+  .controles-vista { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+  .controles-vista button { padding: 0.5rem 1rem; border: none; border-radius: 0.5rem; background: #374151; color: white; cursor: pointer; }
+  .controles-vista button.activo { background: #ef4444; font-weight: bold; }
+
+/* El contenedor principal debe permitir que los hijos tomen su ancho completo */
+  .contenedor-ordenes {
+    width: 100%;
+    margin-top: 1rem;
+    box-sizing: border-box;
+  }
+
+  /* Vista Lista: una columna limpia hacia abajo */
+  :global(.contenedor-ordenes[data-vista="lista"]) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  /* Vista Cuadrícula: columnas automáticas que se adaptan al tamaño de la pantalla */
+  :global(.contenedor-ordenes[data-vista="cuadricula"]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+
+  /* Colores por Estado */
+  .tarjeta-comanda { background: white; padding: 1rem; border-radius: 0.5rem; box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-left: 5px solid transparent; }
+  .estado-creada { border-left-color: #f59e0b; /* Naranja/Default para pendiente */ }
+  .estado-lista { border-left-color: #10b981; background-color: #ecfdf5; /* Verde claro */ }
+  .estado-cancelada { border-left-color: #ef4444; background-color: #fef2f2; /* Rojo claro */ opacity: 0.8; }
+
+  /* Botones de acción en la tarjeta */
+  .acciones-estado { display: flex; gap: 0.5rem; }
+  .btn-listo { background: #10b981; color: white; border: none; padding: 0.5rem 1rem; border-radius: 0.25rem; cursor: pointer; font-weight: bold; }
+  .btn-cancelar { background: transparent; color: #ef4444; border: 1px solid #ef4444; padding: 0.5rem; border-radius: 0.25rem; cursor: pointer; }
+  .btn-entregar { background: #3b82f6; color: white; border: none; padding: 0.5rem 1rem; border-radius: 0.25rem; cursor: pointer; font-weight: bold; }
+  .etiqueta-roja { color: #ef4444; font-weight: bold; align-self: center; }
 </style>

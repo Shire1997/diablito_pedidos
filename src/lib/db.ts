@@ -15,7 +15,7 @@ export interface Order {
   observations: string;
   items: OrderItem[];
   totalCost: number;
-  status: 'creada' | 'lista' | 'entregada';
+  status: 'creada' | 'lista' | 'entregada' | 'cancelada';
   createdAt: number;
   deliveryAt: number;
   syncStatus: 'pending' | 'synced';
