@@ -1,0 +1,53 @@
+import Dexie, { type Table } from 'dexie';
+
+export interface OrderItem {
+  productId: string;
+  name: string;
+  quantity: number;
+  price : number;
+}
+
+export interface Order {
+  id?: number;
+  clientName: string;
+  contact: string;
+  location: string;
+  observations: string;
+  items: OrderItem[];
+  totalCost: number;
+  status: 'creada' | 'lista' | 'entregada';
+  createdAt: number;
+  deliveryAt: number;
+  syncStatus: 'pending' | 'synced';
+}
+
+// Declaramos la interfaz para los productos del menú
+export interface FilterProduct {
+  id: string;
+  name: string;
+  enabled: boolean;
+  price: number;
+}
+
+export class DiablitoDB extends Dexie {
+  orders!: Table<Order, number>;
+  filterProducts!: Table<FilterProduct, string>; // <--- Declaramos la nueva tabla
+
+  constructor() {
+    super('DiablitoDB');
+    
+    // Versión 1: Nuestro esquema original
+    this.version(1).stores({
+      orders: '++id, status, createdAt, deliveryAt, syncStatus'
+    });
+
+    // Versión 2: Agregamos la tabla filterProducts
+    // 'id' no lleva ++ porque nosotros le asignaremos el texto manualmente (ej: 'papas-fritas')
+    this.version(2).stores({
+      orders: '++id, status, createdAt, deliveryAt, syncStatus',
+      filterProducts: 'id, name, enabled'
+    });
+  }
+}
+
+export const db = new DiablitoDB();

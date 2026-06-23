@@ -1,0 +1,2 @@
+export const prerender = true; // Fuerza a SvelteKit a generar archivos estáticos (HTML/JS/CSS)
+export const ssr = false;      // Desactiva el Server-Side Rendering (vital para que funcione offline en Capacitor)
