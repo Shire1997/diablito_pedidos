@@ -6,7 +6,12 @@ import OrderForm from '$lib/components/OrderForm.svelte';
   // Variable de estado para controlar si el modal se muestra o no
   let mostrarFormulario = $state(false);
   let vistaActual = $state('lista');
+  let ordenEditando = $state(null);
 
+  function editarOrden(order){
+    ordenEditando=order;
+    mostrarFormulario = true;
+  }
 async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'lista' | 'entregada' | 'cancelada'){
   if(id){
     await db.orders.update(id, { status: nuevoEstado});
@@ -50,8 +55,6 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
     {/each}
   </div>
 
-  <p style="color: white; font-weight: bold;"> Debug - Vista actual: {vistaActual}</p>
-
   <div class="ordenacion">
     <button onclick={toggleOrden}>
       Ordenar por: {$orderBy === 'deliveryAt' ? 'Hora de Entrega' : 'Hora de Creación'}
@@ -83,6 +86,7 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
         <span class="total">${order.totalCost}</span>
         <div class="acciones-estado">
           {#if order.status === 'creada'}
+            <button class="btn-editar" onclick={() => editarOrden(order)}>✏️</button>
             <button class="btn-cancelar" onclick={() => cambiarEstado(order.id, 'cancelada')}>Cancelar</button>
             <button class="btn-listo" onclick={() => cambiarEstado(order.id, 'lista')}>¡Listo!</button>
           {:else if order.status === 'lista'}
@@ -139,6 +143,8 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
   }
 
   /* === CONTROLES DE VISTA === */
+  .btn-editar { background: #f59e0b; color: white; border: none; padding: 0.5rem; border-radius: 0.25rem; cursor: pointer; }
+
   .controles-vista { 
     display: flex; 
     gap: 0.5rem; 

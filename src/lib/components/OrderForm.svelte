@@ -2,21 +2,41 @@
   import { db } from '$lib/db';
   import { menuProducts } from '$lib/ordersStore';
 
-  let clientName = $state('');
-  let contact = $state('');
-  let location = $state('');
-  let observations = $state('');
-  let total = 0;
+  let { onClose, ordenEditar=null} = $props();
+
+  let clientName = $state(ordenEditar?.clientName || '');
+  let contact = $state(ordenEditar?.contact ||'');
+  let location = $state(ordenEditar?.location || '');
+  let observations = $state(ordenEditar?.observations || '');
+  let date = $state(ordenEditar?.date || obtenerFechaPorDefecto(30));
+  let total = $state(ordenEditar?.total || '0');
   
+ async function guardar(){
+  if(ordenEditar){
+    await db.orders.update(ordenEditar.id,{
+      clientName,
+      contact,
+      location,
+      observations,
+      items: $state.snapshot(cart),
+      totalCost,
+      status: 'creada',
+      createdAt: Date.now(),
+      deliveryAt: Date().getTime(),
+      syncStatus: 'pending'
+    })
+  }
+ }
+ 
   // Calcular hora actual + 30 minutos por defecto, ajustando la zona horaria para el input local
-  function obtenerFechaPorDefecto() {
+  function obtenerFechaPorDefecto(valorAuxiliar: number) {
     const d = new Date();
-    d.setMinutes(d.getMinutes() + 30);
+    d.setMinutes(d.getMinutes() + 30 - valorAuxiliar);
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     return d.toISOString().slice(0, 16);
   }
 
-  let deliveryDateStr = $state(obtenerFechaPorDefecto());
+  let deliveryDateStr = $state(obtenerFechaPorDefecto(0));
   let cart = $state<{ productId: string; name: string; quantity: number; price: number }[]>([]);
   let { onClose } = $props();
 
