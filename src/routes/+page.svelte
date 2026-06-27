@@ -1,17 +1,32 @@
 <script lang="ts">
   import { filteredOrders, orderBy, selectedProductFilter, menuProducts } from '$lib/ordersStore';
-  import { db } from '$lib/db';
-import OrderForm from '$lib/components/OrderForm.svelte';
+  import { db, type Order } from '$lib/db';
+  import OrderForm from '$lib/components/OrderForm.svelte';
   
   // Variable de estado para controlar si el modal se muestra o no
   let mostrarFormulario = $state(false);
   let vistaActual = $state('lista');
-  let ordenEditando = $state(null);
-
-  function editarOrden(order){
-    ordenEditando=order;
+  let ordenEditando = $state<Order | null>(null);
+  let modoFormulario = $state<'crear' | 'editar' | 'detalle'>('editar'); 
+  
+  function abrirCrear() {
+    ordenEditando = null;
+    modoFormulario = 'crear';
     mostrarFormulario = true;
   }
+  
+  function abrirDetalle(order: Order){
+    ordenEditando = order;
+    modoFormulario = 'detalle';
+    mostrarFormulario = true;
+  }
+  
+  function editarOrden(order: Order){
+    ordenEditando = order;
+    modoFormulario = 'editar';
+    mostrarFormulario = true;
+  }
+
 async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'lista' | 'entregada' | 'cancelada'){
   if(id){
     await db.orders.update(id, { status: nuevoEstado});
@@ -86,6 +101,7 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
         <span class="total">${order.totalCost}</span>
         <div class="acciones-estado">
           {#if order.status === 'creada'}
+            <button onclick={() => abrirDetalle(order)}>👁️</button>
             <button class="btn-editar" onclick={() => editarOrden(order)}>✏️</button>
             <button class="btn-cancelar" onclick={() => cambiarEstado(order.id, 'cancelada')}>Cancelar</button>
             <button class="btn-listo" onclick={() => cambiarEstado(order.id, 'lista')}>¡Listo!</button>
@@ -100,12 +116,16 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
   {/each}
 </div>
 
-<button class="fab" onclick={() => mostrarFormulario = true}>
+<button class="fab" onclick={abrirCrear}>
   + Nueva Orden
 </button>
 
 {#if mostrarFormulario}
-  <OrderForm onClose={() => mostrarFormulario = false} />
+  <OrderForm 
+    ordenEditar={ordenEditando} 
+    modo={modoFormulario} 
+    onClose={() => { mostrarFormulario = false; ordenEditando = null; }} 
+  />
 {/if}
 
 <style>
