@@ -1,14 +1,41 @@
 <script lang="ts">
   import { filteredOrders, orderBy, selectedProductFilter, menuProducts } from '$lib/ordersStore';
+  import VistaChef from '$lib/components/VistaChef.svelte';
   import { db, type Order } from '$lib/db';
   import OrderForm from '$lib/components/OrderForm.svelte';
-  
+  import {liveQuery} from 'dexie';
+
+  let appState= $state({modo: 'shopper'});
+
   // Variable de estado para controlar si el modal se muestra o no
   let mostrarFormulario = $state(false);
   let vistaActual = $state('lista');
   let ordenEditando = $state<Order | null>(null);
   let modoFormulario = $state<'crear' | 'editar' | 'detalle'>('editar'); 
   
+  let ordenesPendientes = $state<Order[]>([]);
+  //función para marcar como lista
+  async function marcarListo(id: number){
+    await db.orders.update(id, { status: 'lista', syncStatus: 'pending'});
+  }
+
+  //$effect escucha los cambios de la BD constantemente y sincroniza el estado global de la aplicación con la misma
+  $effect(() => {
+    // 1. Definimos una consulta a la BD
+    const sub = liveQuery(() =>
+      db.orders
+      .where('status').equals('creada')
+      .toArray()).subscribe({
+        next: (result: Order[]) =>{
+          ordenesPendientes = result;
+        },
+        error: (err) => console.error("Error en query", err)
+      });
+      
+    // 3. Limpieza: Si el componente se desmonta, cancelamos o limpiamos (opcional aquí)
+    return () => sub.unsubscribe();
+  });
+
   function abrirCrear() {
     ordenEditando = null;
     modoFormulario = 'crear';
@@ -41,7 +68,24 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
   function formatTime(ms: number) {
     return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
+
+  const subChef = liveQuery(() =>
+    db.orders.where('status').equals('creada').toArray()).subscribe({
+      next: (result) => ordenesPendientes = result 
+    });
 </script>
+
+<div class="modo-switcher" style="padding: 1rem; background: #eee;">
+  <button onclick={() => appState.modo = 'shopper'}>🛵 Shopper</button>
+  <button onclick={() => appState.modo = 'chef'}>👨‍🍳 Chef</button>
+</div>
+
+{#if appState.modo === 'chef'}
+  <VistaChef 
+    ordenes={ordenesPendientes} 
+    alMarcarListo={marcarListo} 
+  />
+{:else}
 <div class="header">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
     <h1>Diablito Burger</h1>
@@ -76,6 +120,7 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
     </button>
   </div>
 </div>
+{/if}
 
 <div class="contenedor-ordenes {vistaActual === 'lista' ? 'layout-lista' : 'layout-cuadricula'}">
   {#each $filteredOrders as order}

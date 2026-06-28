@@ -7,14 +7,7 @@ const config = {
   preprocess: vitePreprocess(),
   
   kit: {
-    adapter: adapter({
-      // El fallback crea un index.html base para que Capacitor intercepte las rutas
-      fallback: 'index.html',
-      pages: 'build',
-      assets: 'build',
-      precompress: false,
-      strict: true
-    })
+    adapter: adapter()
   }
 };
 
