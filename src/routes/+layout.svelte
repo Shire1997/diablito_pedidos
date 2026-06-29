@@ -1,12 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  
+  import { iniciarEscuchaTiempoReal, descargarOrdenesIniciales,sincronizarPendientesOffline } from '$lib/sync';
   // Svelte 5: Extraemos los "children" (las páginas) de las propiedades
   let { children } = $props();
 
   onMount(async () => {
     console.log('App montada. Lista para inicializar la base de datos local.');
   });
+
+onMount(() => {
+  iniciarEscuchaTiempoReal();
+});
+
 </script>
 
 <div class="app-container">

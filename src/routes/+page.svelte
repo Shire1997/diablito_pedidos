@@ -14,9 +14,18 @@
   let modoFormulario = $state<'crear' | 'editar' | 'detalle'>('editar'); 
   
   let ordenesPendientes = $state<Order[]>([]);
+  let ordenesCompletadas = $state<Order[]>([]);
+  
   //función para marcar como lista
   async function marcarListo(id: number){
     await db.orders.update(id, { status: 'lista', syncStatus: 'pending'});
+  }
+
+  async function cargarHistorial(){
+    ordenesCompletadas = await db.orders
+    .where('status').equals('entregada')
+    .limit(20)
+    .toArray();
   }
 
   //$effect escucha los cambios de la BD constantemente y sincroniza el estado global de la aplicación con la misma
@@ -73,7 +82,15 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
     db.orders.where('status').equals('creada').toArray()).subscribe({
       next: (result) => ordenesPendientes = result 
     });
+
+    function obtenerCategoria(deliveryAt: number) {
+  const hoy = new Date().toDateString();
+  const fechaPedido = new Date(deliveryAt).toDateString();
+  return fechaPedido === hoy ? 'hoy' : 'futuro';
+}
 </script>
+
+
 
 <div class="modo-switcher" style="padding: 1rem; background: #eee;">
   <button onclick={() => appState.modo = 'shopper'}>🛵 Shopper</button>

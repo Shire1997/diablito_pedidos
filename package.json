@@ -1,4 +1,3 @@
-
 {
 	"name": "diablito-pedidos",
 	"private": true,
@@ -25,6 +24,7 @@
 	},
 	"dependencies": {
 		"@capacitor/core": "^8.4.1",
-		"dexie": "^4.4.4"
+		"dexie": "^4.4.4",
+		"pocketbase": "^0.27.0"
 	}
 }

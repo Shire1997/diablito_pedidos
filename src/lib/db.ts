@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import {syncOrder} from './sync';
 
 export interface OrderItem {
   productId: string;
@@ -18,6 +19,7 @@ export interface Order {
   status: 'creada' | 'lista' | 'entregada' | 'cancelada';
   createdAt: number;
   deliveryAt: number;
+  pocketbaseId?: string;
   syncStatus: 'pending' | 'synced';
 }
 
@@ -51,3 +53,15 @@ export class DiablitoDB extends Dexie {
 }
 
 export const db = new DiablitoDB();
+
+db.orders.hook('creating', function (primKey, obj, transaction)
+{
+  setTimeout(() => syncOrder(primKey as number), 100);
+});
+
+db.orders.hook('updating', function(mods: any, primKey,obj, transaction){
+  if(mods.syncStatus === 'synced') return;
+
+  setTimeout(() => syncOrder(primKey as number), 100);
+});
+
