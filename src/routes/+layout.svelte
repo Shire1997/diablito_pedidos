@@ -6,6 +6,10 @@
 
   onMount(async () => {
     console.log('App montada. Lista para inicializar la base de datos local.');
+    await sincronizarPendientesOffline();
+    await descargarOrdenesIniciales();
+
+    iniciarEscuchaTiempoReal();
   });
 
 onMount(() => {
