@@ -3,7 +3,6 @@ import PocketBase from 'pocketbase';
 import { db, type Order } from './db'; 
 
 const pb = new PocketBase('https://cuddly-space-computing-machine-jrvrqp6gx7vfpvxj-8090.app.github.dev/'); // Tu instancia de PocketBase
-
 export async function syncOrder(orderId: number) {
   const order = await db.orders.get(orderId);
   if (!order) return;
