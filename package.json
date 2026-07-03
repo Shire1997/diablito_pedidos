@@ -12,6 +12,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
 	"devDependencies": {
+		"@capacitor/assets": "^3.0.5",
 		"@capacitor/cli": "^8.4.1",
 		"@sveltejs/adapter-auto": "^7.0.1",
 		"@sveltejs/adapter-static": "^3.0.10",
@@ -23,6 +24,7 @@
 		"vite": "^8.0.16"
 	},
 	"dependencies": {
+		"@capacitor/android": "^8.4.1",
 		"@capacitor/core": "^8.4.1",
 		"dexie": "^4.4.4",
 		"pocketbase": "^0.27.0"

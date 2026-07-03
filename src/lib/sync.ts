@@ -2,7 +2,7 @@ import PocketBase from 'pocketbase';
 // 1. IMPORTACIÓN CORRECTA DE LA BASE DE DATOS Y EL TIPO ORDER
 import { db, type Order } from './db'; 
 
-const pb = new PocketBase('https://tu-dominio-en-fly.dev'); // Tu instancia de PocketBase
+const pb = new PocketBase('https://cuddly-space-computing-machine-jrvrqp6gx7vfpvxj-8090.app.github.dev/'); // Tu instancia de PocketBase
 
 export async function syncOrder(orderId: number) {
   const order = await db.orders.get(orderId);

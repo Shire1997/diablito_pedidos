@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">diablito-pedidos</string>
+    <string name="title_activity_main">diablito-pedidos</string>
+    <string name="package_name">com.diablitoburger.app</string>
+    <string name="custom_url_scheme">com.diablitoburger.app</string>
+</resources>
