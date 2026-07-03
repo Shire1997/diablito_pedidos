@@ -54,14 +54,22 @@ export class DiablitoDB extends Dexie {
 
 export const db = new DiablitoDB();
 
-db.orders.hook('creating', function (primKey, obj, transaction)
-{
-  setTimeout(() => syncOrder(primKey as number), 100);
+// ✅ HOOK CREATING CORREGIDO: Usamos 'this.onsuccess' para capturar el ID real generado
+db.orders.hook('creating', function (primKey, obj, transaction) {
+  this.onsuccess = function (actualPrimaryKey) {
+    // actualPrimaryKey ya es el número real (1, 2, 3...) asignado por Dexie
+    syncOrder(actualPrimaryKey);
+  };
 });
 
-db.orders.hook('updating', function(mods: any, primKey,obj, transaction){
-  if(mods.syncStatus === 'synced') return;
+// ✅ HOOK UPDATING CORREGIDO
+db.orders.hook('updating', function(mods: any, primKey, obj, transaction) {
+  // Si la actualización es justamente porque ya se sincronizó, detenemos el bucle
+  if (mods.syncStatus === 'synced') return;
 
-  setTimeout(() => syncOrder(primKey as number), 100);
+  this.onsuccess = function() {
+    // Usamos 'primKey' directamente de los argumentos de arriba, 
+    // porque en un update el ID ya se conoce perfectamente.
+    syncOrder(primKey);
+  };
 });
-
