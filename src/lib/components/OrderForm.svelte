@@ -89,7 +89,8 @@
         status: 'creada',
         createdAt: Date.now(),
         deliveryAt: deliveryAtMs,
-        syncStatus: 'pending'
+        syncStatus: 'pending',
+        position: 0
       });
     }
 

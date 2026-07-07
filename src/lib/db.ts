@@ -21,6 +21,7 @@ export interface Order {
   deliveryAt: number;
   pocketbaseId?: string;
   syncStatus: 'pending' | 'synced';
+  position?: number;
 }
 
 // Declaramos la interfaz para los productos del menú
@@ -40,13 +41,13 @@ export class DiablitoDB extends Dexie {
     
     // Versión 1: Nuestro esquema original
     this.version(1).stores({
-      orders: '++id, status, createdAt, deliveryAt, syncStatus'
+      orders: '++id, status, createdAt, deliveryAt, syncStatus, position'
     });
 
     // Versión 2: Agregamos la tabla filterProducts
     // 'id' no lleva ++ porque nosotros le asignaremos el texto manualmente (ej: 'papas-fritas')
     this.version(2).stores({
-      orders: '++id, status, createdAt, deliveryAt, syncStatus',
+      orders: '++id, status, createdAt, deliveryAt, syncStatus, position',
       filterProducts: 'id, name, enabled'
     });
   }

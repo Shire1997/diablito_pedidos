@@ -3,9 +3,9 @@
   import VistaChef from '$lib/components/VistaChef.svelte';
   import { db, type Order } from '$lib/db';
   import OrderForm from '$lib/components/OrderForm.svelte';
-  import {liveQuery} from 'dexie';
+  import { liveQuery } from 'dexie';
 
-  let appState= $state({modo: 'shopper'});
+  let appState = $state({ modo: 'shopper' });
 
   // Variable de estado para controlar si el modal se muestra o no
   let mostrarFormulario = $state(false);
@@ -15,8 +15,12 @@
   
   let ordenesPendientes = $state<Order[]>([]);
   let ordenesCompletadas = $state<Order[]>([]);
+
+  // NUEVO: Estados para selección y arrastre con Runes de Svelte 5
+  let selectedOrderIds = $state<any[]>([]);
+  let draggedIndex = $state<number | null>(null);
   
-  //función para marcar como lista
+  // función para marcar como lista
   async function marcarListo(id: number){
     await db.orders.update(id, { status: 'lista', syncStatus: 'pending'});
   }
@@ -63,11 +67,11 @@
     mostrarFormulario = true;
   }
 
-async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'lista' | 'entregada' | 'cancelada'){
-  if(id){
-    await db.orders.update(id, { status: nuevoEstado});
-  }
-}  
+  async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'lista' | 'entregada' | 'cancelada'){
+    if(id){
+      await db.orders.update(id, { status: nuevoEstado});
+    }
+  }  
 
   function toggleOrden() {
     $orderBy = $orderBy === 'deliveryAt' ? 'createdAt' : 'deliveryAt';
@@ -78,19 +82,99 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
     return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
-  const subChef = liveQuery(() =>
-    db.orders.where('status').equals('creada').toArray()).subscribe({
-      next: (result) => ordenesPendientes = result 
-    });
+  function obtenerCategoria(deliveryAt: number) {
+    const hoy = new Date().toDateString();
+    const fechaPedido = new Date(deliveryAt).toDateString();
+    return fechaPedido === hoy ? 'hoy' : 'futuro';
+  }
 
-    function obtenerCategoria(deliveryAt: number) {
-  const hoy = new Date().toDateString();
-  const fechaPedido = new Date(deliveryAt).toDateString();
-  return fechaPedido === hoy ? 'hoy' : 'futuro';
-}
+  // --- NUEVA LÓGICA: COPIAR COMANDAS AL PORTAPAPELES ---
+  async function copiarComandas() {
+    if (selectedOrderIds.length === 0) return;
+
+    // Filtramos los objetos reales de las órdenes seleccionadas
+    const ordenesACopiar = $filteredOrders.filter(o => selectedOrderIds.includes(o.id));
+
+    const textoFormateado = ordenesACopiar.map(order => {
+      const horaCreacion = order.createdAt ? new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'No registrada';
+      const horaEntrega = order.deliveryAt ? new Date(order.deliveryAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'No registrada';
+      const pedidoStr = order.items.map(i => `${i.quantity}x ${i.name}`).join(', ');
+
+      return `Hora creación: ${horaCreacion}
+Nombre: ${order.clientName || ''}
+Contacto: ${order.contact || 'Sin contacto'}
+Ubicación: ${order.location || 'Sin ubicación'}
+Observaciones: ${order.observations}
+Pedido: ${pedidoStr}
+Costo: $${order.totalCost || 0}
+Hora entrega: ${horaEntrega}`;
+    }).join('\n\n====================\n\n');
+
+    try {
+      await navigator.clipboard.writeText(textoFormateado);
+      alert(`¡${ordenesACopiar.length} comanda(s) copiada(s) al portapapeles!`);
+      selectedOrderIds = []; // Limpiamos selección tras copiar
+    } catch (err) {
+      console.error("Error al copiar al portapapeles:", err);
+    }
+  }
+
+  function toggleSelect(id: any) {
+    if (selectedOrderIds.includes(id)) {
+      selectedOrderIds = selectedOrderIds.filter(sid => sid !== id);
+    } else {
+      selectedOrderIds = [...selectedOrderIds, id];
+    }
+  }
+
+  // --- NUEVA LÓGICA: REORDENAMIENTO POR ARRASTRE (DRAG & DROP) ---
+  function handleDragStart(index: number) {
+    draggedIndex = index;
+  }
+
+  async function handleDrop(targetIndex: number) {
+    if (draggedIndex === null || draggedIndex === targetIndex) return;
+
+    // 1. SOLUCIÓN: Convertimos el store de Svelte 5 en un array de JS puro y libre de Proxies
+    const listaLimpia = $state.snapshot($filteredOrders);
+    
+    // Validamos límites por seguridad
+    if (draggedIndex < 0 || draggedIndex >= listaLimpia.length || 
+        targetIndex < 0 || targetIndex >= listaLimpia.length) {
+      draggedIndex = null;
+      return;
+    }
+
+    // 2. Reordenamos de forma segura en nuestro clon limpio
+    const [movedOrder] = listaLimpia.splice(draggedIndex, 1);
+    if (!movedOrder) {
+      draggedIndex = null;
+      return;
+    }
+    listaLimpia.splice(targetIndex, 0, movedOrder);
+
+    // Reseteamos el índice de arrastre de inmediato
+    draggedIndex = null;
+
+    // 3. Extraemos SOLO los IDs (valores primitivos puros) ANTES de entrar a la base de datos
+    // De esta manera, Dexie no interactúa con ningún objeto de Svelte
+    const idsOrdenados = listaLimpia
+      .map(order => order?.id)
+      .filter(id => id !== undefined && id !== null);
+
+    // 4. Guardamos en lote de forma atómica y ultra rápida
+    try {
+      await db.transaction('rw', db.orders, () => {
+        const promesasActualizacion = idsOrdenados.map((id, i) => 
+          db.orders.update(id, { position: i })
+        );
+        return Promise.all(promesasActualizacion);
+      });
+    } catch (err) {
+      console.error("Error al guardar el nuevo orden en Dexie:", err);
+    }
+  }
 </script>
-
-
 
 <div class="modo-switcher" style="padding: 1rem; background: #eee;">
   <button onclick={() => appState.modo = 'shopper'}>🛵 Shopper</button>
@@ -106,7 +190,13 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
 <div class="header">
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
     <h1>Diablito Burger</h1>
-    <div style="display: flex; gap: 1rem;">
+    <div style="display: flex; gap: 1rem; align-items: center;">
+      <!-- BOTÓN DE ACCIÓN COPIAR (Aparece dinámicamente si hay selección) -->
+      {#if selectedOrderIds.length > 0}
+        <button onclick={copiarComandas} class="btn-copiar-global">
+          📋 Copiar ({selectedOrderIds.length})
+        </button>
+      {/if}
       <a href="/calendario" style="color: white; font-weight: bold; text-decoration: none;">📅 Calendario</a>
       <a href="/productos" style="color: white; font-weight: bold; text-decoration: none;">⚙️ Menú</a>
     </div>
@@ -140,10 +230,27 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
 {/if}
 
 <div class="contenedor-ordenes {vistaActual === 'lista' ? 'layout-lista' : 'layout-cuadricula'}">
-  {#each $filteredOrders as order}
-    <div class="tarjeta-comanda estado-{order.status}">
+  {#each $filteredOrders as order, index (order.id)}
+    <!-- Agregamos los atributos de arrastre a la tarjeta comanda -->
+    <div 
+      draggable="true"
+      ondragstart={() => handleDragStart(index)}
+      ondragover={(e) => e.preventDefault()} 
+      ondrop={() => handleDrop(index)}
+      class="tarjeta-comanda estado-{order.status}"
+      style="cursor: grab;"
+    >
       <div class="comanda-header">
-        <strong>{order.clientName}</strong>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <!-- Checkbox para selección múltiple -->
+          <input 
+            type="checkbox" 
+            checked={selectedOrderIds.includes(order.id)} 
+            onchange={() => toggleSelect(order.id)}
+            style="width: 1.1rem; hieght: 1.1rem; cursor: pointer;"
+          />
+          <strong>{order.clientName}</strong>
+        </div>
         <span class="hora-entrega">Entrega: {new Date(order.deliveryAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
       </div>
       
@@ -191,6 +298,15 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
 {/if}
 
 <style>
+  /* === NUEVO ESTILO: BOTÓN COPIAR EN HEADER === */
+  .btn-copiar-global {
+    background: #10b981 !important;
+    color: white !important;
+    font-size: 0.9rem;
+    padding: 0.4rem 0.8rem;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+
   /* === HEADER Y NAVEGACIÓN === */
   .header {
     background: #dc2626; /* Un rojo diablito */
@@ -200,7 +316,7 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
     margin-bottom: 1rem;
   }
   
-  h1 { margin: 0 0 1rem 0; font-size: 1.5rem; text-align: center; }
+  h1 { margin: 0; font-size: 1.5rem; text-align: center; }
   
   .filtros, .ordenacion {
     display: flex;
@@ -248,53 +364,53 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
   }
 
   /* === CONTENEDOR PRINCIPAL === */
-.contenedor-ordenes {
-  width: 100%;
-  display: grid !important; /* Forzamos Grid siempre */
-  gap: 1rem;
-}
+  .contenedor-ordenes {
+    width: 100%;
+    display: grid !important; /* Forzamos Grid siempre */
+    gap: 1rem;
+  }
 
-/* Vista de lista: 1 sola columna de ancho completo */
-.contenedor-ordenes.layout-lista {
-  grid-template-columns: 1fr;
-}
-
-/* Vista de cuadrícula: 2 columnas, optimizado para el contenedor de 600px */
-.contenedor-ordenes.layout-cuadricula {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-/* En teléfonos muy angostos, la cuadrícula se convierte en 1 columna para mantener legibilidad */
-@media (max-width: 480px) {
-  .contenedor-ordenes.layout-cuadricula {
+  /* Vista de lista: 1 sola columna de ancho completo */
+  .contenedor-ordenes.layout-lista {
     grid-template-columns: 1fr;
   }
-}
 
-/* Estilos específicos para las tarjetas dentro de la cuadrícula para evitar desbordes */
-.contenedor-ordenes.layout-cuadricula .comanda-header {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-}
+  /* Vista de cuadrícula: 2 columnas, optimizado para el contenedor de 600px */
+  .contenedor-ordenes.layout-cuadricula {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.contenedor-ordenes.layout-cuadricula .comanda-footer {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.75rem;
-}
+  /* En teléfonos muy angostos, la cuadrícula se convierte en 1 columna para mantener legibilidad */
+  @media (max-width: 480px) {
+    .contenedor-ordenes.layout-cuadricula {
+      grid-template-columns: 1fr;
+    }
+  }
 
-.contenedor-ordenes.layout-cuadricula .acciones-estado {
-  width: 100%;
-  justify-content: space-between;
-}
+  /* Estilos específicos para las tarjetas dentro de la cuadrícula para evitar desbordes */
+  .contenedor-ordenes.layout-cuadricula .comanda-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
 
-.contenedor-ordenes.layout-cuadricula .acciones-estado button {
-  flex: 1;
-  text-align: center;
-  padding: 0.4rem 0.5rem;
-  font-size: 0.85rem;
-}
+  .contenedor-ordenes.layout-cuadricula .comanda-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .contenedor-ordenes.layout-cuadricula .acciones-estado {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .contenedor-ordenes.layout-cuadricula .acciones-estado button {
+    flex: 1;
+    text-align: center;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.85rem;
+  }
 
   .empty-state {
     text-align: center;
@@ -311,6 +427,7 @@ async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'li
     border-left: 5px solid transparent; /* Transparente para que el estado lo pinte */
     width: 100%;
     box-sizing: border-box;
+    user-select: none; /* Previene selección de texto accidental al arrastrar */
   }
 
   /* Colores por Estado */
