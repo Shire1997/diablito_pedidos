@@ -65,7 +65,8 @@ this.on('populate', (tx) => {
     { id: 'grilled-cheese', name: 'Grilled cheese', price: 100, enabled: true },
     { id: 'choripan', name: 'Choripan', price: 80, enabled: true },
     { id: 'carne-extra', name: 'Carne extra', price: 50, enabled: true },
-    { id: 'sandwich-tocino', name: 'Sandwich tocino', price: 120, enabled: true }
+    { id: 'sandwich-tocino', name: 'Sandwich tocino', price: 120, enabled: true },
+    { id: 'sandwich-PB&J', name: 'PB&J', price: 80, enabled: true }
   ]);
 });
     // Versión 2: Agregamos la tabla filterProducts
