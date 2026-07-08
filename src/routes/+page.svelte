@@ -16,7 +16,10 @@
   let ordenesPendientes = $state<Order[]>([]);
   let ordenesCompletadas = $state<Order[]>([]);
 
-  // NUEVO: Estados para selección y arrastre con Runes de Svelte 5
+  // 👈 NUEVO: Estado para controlar el filtro de vista activo ('today' por defecto)
+  let viewMode = $state<'today' | 'all'>('today'); 
+
+  // Estados para selección y arrastre con Runes de Svelte 5
   let selectedOrderIds = $state<any[]>([]);
   let draggedIndex = $state<number | null>(null);
   
@@ -34,7 +37,7 @@
 
   //$effect escucha los cambios de la BD constantemente y sincroniza el estado global de la aplicación con la misma
   $effect(() => {
-    // 1. Definimos una consulta a la BD
+    // Definimos una consulta a la BD
     const sub = liveQuery(() =>
       db.orders
       .where('status').equals('creada')
@@ -45,9 +48,46 @@
         error: (err) => console.error("Error en query", err)
       });
       
-    // 3. Limpieza: Si el componente se desmonta, cancelamos o limpiamos (opcional aquí)
     return () => sub.unsubscribe();
   });
+
+  // 👈 NUEVA FUNCIÓN: Evalúa con precisión matemática los días naturales restantes
+  function getOrderTiming(timestamp: number) {
+    const today = new Date();
+    const delivery = new Date(timestamp);
+
+    // Forzamos las horas a medianoche para comparar únicamente días del calendario
+    const todayZero = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const deliveryZero = new Date(delivery.getFullYear(), delivery.getMonth(), delivery.getDate()).getTime();
+
+    const diffDays = Math.round((deliveryZero - todayZero) / (1000 * 60 * 60 * 24));
+
+    if (diffDays <= 0) {
+      // Pedidos de hoy o retrasados: Diseño limpio y llamativo
+      return { isFuture: false, badge: 'Hoy', cssClass: 'border-l-orange-600 bg-white' };
+    }
+    if (diffDays === 1) {
+      // Pedidos de mañana: Atenuación ligera y borde informativo azul
+      return { isFuture: true, badge: 'Mañana', cssClass: 'border-l-blue-500 bg-slate-50/90 opacity-75' };
+    }
+    
+    // Pedidos posteriores: Mayor opacidad y badge con la fecha corta (ej: "12 jul")
+    const dateLabel = delivery.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+    return { isFuture: true, badge: dateLabel, cssClass: 'border-l-purple-500 bg-slate-50/70 opacity-65' };
+  }
+
+  // 👈 NUEVA RUNA DERIVADA: El motor reactivo que filtra y ordena lo que la cocina ve en pantalla
+  let ordenesFiltradas = $derived(
+    ordenesPendientes
+      .filter(order => {
+        if (viewMode === 'today') {
+          const timing = getOrderTiming(order.deliveryAt);
+          return !timing.isFuture; // Oculta programaciones futuras si estamos en modo diario
+        }
+        return true; // Muestra todo el calendario
+      })
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)) // Mantiene el orden del arrastre
+  );
 
   function abrirCrear() {
     ordenEditando = null;
@@ -82,29 +122,26 @@
     return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
-  function obtenerCategoria(deliveryAt: number) {
-    const hoy = new Date().toDateString();
-    const fechaPedido = new Date(deliveryAt).toDateString();
-    return fechaPedido === hoy ? 'hoy' : 'futuro';
-  }
-
-  // --- NUEVA LÓGICA: COPIAR COMANDAS AL PORTAPAPELES ---
+  // --- MODIFICADO: COPIAR COMANDAS A PORTAPAPELES (Ahora lee de ordenesFiltradas) ---
   async function copiarComandas() {
     if (selectedOrderIds.length === 0) return;
 
-    // Filtramos los objetos reales de las órdenes seleccionadas
-    const ordenesACopiar = $filteredOrders.filter(o => selectedOrderIds.includes(o.id));
+    const ordenesACopiar = ordenesFiltradas.filter(o => selectedOrderIds.includes(o.id));
 
     const textoFormateado = ordenesACopiar.map(order => {
       const horaCreacion = order.createdAt ? new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'No registrada';
       const horaEntrega = order.deliveryAt ? new Date(order.deliveryAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'No registrada';
-      const pedidoStr = order.items.map(i => `${i.quantity}x ${i.name}`).join(', ');
+      
+      // Ajustado para incluir también los detalles de las especificaciones del producto si existen
+      const pedidoStr = order.items.map(i => {
+        return `${i.quantity}x ${i.name}${i.details ? ` (Nota: ${i.details})` : ''}`;
+      }).join(', ');
 
       return `Hora creación: ${horaCreacion}
 Nombre: ${order.clientName || ''}
 Contacto: ${order.contact || 'Sin contacto'}
 Ubicación: ${order.location || 'Sin ubicación'}
-Observaciones: ${order.observations}
+Observaciones: ${order.observations || ''}
 Pedido: ${pedidoStr}
 Costo: $${order.totalCost || 0}
 Hora entrega: ${horaEntrega}`;
@@ -113,7 +150,7 @@ Hora entrega: ${horaEntrega}`;
     try {
       await navigator.clipboard.writeText(textoFormateado);
       alert(`¡${ordenesACopiar.length} comanda(s) copiada(s) al portapapeles!`);
-      selectedOrderIds = []; // Limpiamos selección tras copiar
+      selectedOrderIds = []; 
     } catch (err) {
       console.error("Error al copiar al portapapeles:", err);
     }
@@ -127,7 +164,7 @@ Hora entrega: ${horaEntrega}`;
     }
   }
 
-  // --- NUEVA LÓGICA: REORDENAMIENTO POR ARRASTRE (DRAG & DROP) ---
+  // --- MODIFICADO: DRAG & DROP SEGURO (Ahora interactúa directo con los índices visibles de ordenesFiltradas) ---
   function handleDragStart(index: number) {
     draggedIndex = index;
   }
@@ -135,34 +172,27 @@ Hora entrega: ${horaEntrega}`;
   async function handleDrop(targetIndex: number) {
     if (draggedIndex === null || draggedIndex === targetIndex) return;
 
-    // 1. SOLUCIÓN: Convertimos el store de Svelte 5 en un array de JS puro y libre de Proxies
-    const listaLimpia = $state.snapshot($filteredOrders);
+    // Tomamos la captura del estado visible actual para calcular el nuevo orden de posiciones
+    const listaLimpia = $state.snapshot(ordenesFiltradas);
     
-    // Validamos límites por seguridad
     if (draggedIndex < 0 || draggedIndex >= listaLimpia.length || 
         targetIndex < 0 || targetIndex >= listaLimpia.length) {
       draggedIndex = null;
       return;
     }
 
-    // 2. Reordenamos de forma segura en nuestro clon limpio
     const [movedOrder] = listaLimpia.splice(draggedIndex, 1);
     if (!movedOrder) {
       draggedIndex = null;
       return;
     }
     listaLimpia.splice(targetIndex, 0, movedOrder);
-
-    // Reseteamos el índice de arrastre de inmediato
     draggedIndex = null;
 
-    // 3. Extraemos SOLO los IDs (valores primitivos puros) ANTES de entrar a la base de datos
-    // De esta manera, Dexie no interactúa con ningún objeto de Svelte
     const idsOrdenados = listaLimpia
       .map(order => order?.id)
       .filter(id => id !== undefined && id !== null);
 
-    // 4. Guardamos en lote de forma atómica y ultra rápida
     try {
       await db.transaction('rw', db.orders, () => {
         const promesasActualizacion = idsOrdenados.map((id, i) => 
@@ -175,7 +205,6 @@ Hora entrega: ${horaEntrega}`;
     }
   }
 </script>
-
 <div class="modo-switcher" style="padding: 1rem; background: #eee;">
   <button onclick={() => appState.modo = 'shopper'}>🛵 Shopper</button>
   <button onclick={() => appState.modo = 'chef'}>👨‍🍳 Chef</button>
@@ -183,7 +212,7 @@ Hora entrega: ${horaEntrega}`;
 
 {#if appState.modo === 'chef'}
   <VistaChef 
-    ordenes={ordenesPendientes} 
+    ordenes={ordenesFiltradas} 
     alMarcarListo={marcarListo} 
   />
 {:else}
@@ -191,7 +220,6 @@ Hora entrega: ${horaEntrega}`;
   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
     <h1>Diablito Burger</h1>
     <div style="display: flex; gap: 1rem; align-items: center;">
-      <!-- BOTÓN DE ACCIÓN COPIAR (Aparece dinámicamente si hay selección) -->
       {#if selectedOrderIds.length > 0}
         <button onclick={copiarComandas} class="btn-copiar-global">
           📋 Copiar ({selectedOrderIds.length})
@@ -202,9 +230,22 @@ Hora entrega: ${horaEntrega}`;
     </div>
   </div>
   
-  <div class="controles-vista">
+  <div class="controles-vista" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
     <button class:activo={vistaActual === 'lista'} onclick={() => vistaActual = 'lista'}>📋 Lista</button>
     <button class:activo={vistaActual === 'cuadricula'} onclick={() => vistaActual = 'cuadricula'}>🔲 Cuadrícula</button>
+    
+    <button 
+      style="margin-left: auto; font-weight: bold; {viewMode === 'today' ? 'background: #ea580c; color: white;' : ''}" 
+      onclick={() => viewMode = 'today'}
+    >
+      🔥 Hoy
+    </button>
+    <button 
+      style="font-weight: bold; {viewMode === 'all' ? 'background: #1e293b; color: white;' : ''}" 
+      onclick={() => viewMode = 'all'}
+    >
+      📅 Ver Todas ({ordenesPendientes.length})
+    </button>
   </div>
 
   <div class="filtros">
@@ -230,33 +271,48 @@ Hora entrega: ${horaEntrega}`;
 {/if}
 
 <div class="contenedor-ordenes {vistaActual === 'lista' ? 'layout-lista' : 'layout-cuadricula'}">
-  {#each $filteredOrders as order, index (order.id)}
-    <!-- Agregamos los atributos de arrastre a la tarjeta comanda -->
+  {#each ordenesFiltradas as order, index (order.id)}
+    
+    {@const timing = getOrderTiming(order.deliveryAt)}
+
     <div 
       draggable="true"
       ondragstart={() => handleDragStart(index)}
       ondragover={(e) => e.preventDefault()} 
       ondrop={() => handleDrop(index)}
-      class="tarjeta-comanda estado-{order.status}"
-      style="cursor: grab;"
+      class="tarjeta-comanda estado-{order.status} {timing.cssClass}"
+      style="cursor: grab; border-left: 5px solid; transition: all 0.2s;"
     >
       <div class="comanda-header">
         <div style="display: flex; gap: 0.5rem; align-items: center;">
-          <!-- Checkbox para selección múltiple -->
           <input 
             type="checkbox" 
             checked={selectedOrderIds.includes(order.id)} 
             onchange={() => toggleSelect(order.id)}
-            style="width: 1.1rem; hieght: 1.1rem; cursor: pointer;"
+            style="width: 1.1rem; height: 1.1rem; cursor: pointer;"
           />
           <strong>{order.clientName}</strong>
         </div>
-        <span class="hora-entrega">Entrega: {new Date(order.deliveryAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+        
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
+          <span class="hora-entrega">Entrega: {new Date(order.deliveryAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+          <span style="font-size: 0.7rem; font-weight: bold; padding: 2px 6px; border-radius: 4px; {timing.isFuture ? 'background: #dbeafe; color: #1d4ed8;' : 'background: #ffedd5; color: #c2410c;'}">
+            {timing.badge}
+          </span>
+        </div>
       </div>
       
       <ul class="items">
         {#each order.items as item}
-          <li>{item.quantity}x {item.name}</li>
+          <li style="margin-bottom: 4px;">
+            <strong>{item.quantity}x</strong> {item.name}
+            
+            {#if item.details}
+              <span style="display: block; font-size: 0.8rem; color: #b45309; font-style: italic; font-weight: 600; margin-left: 15px;">
+                ⚠️ {item.details}
+              </span>
+            {/if}
+          </li>
         {/each}
       </ul>
 
@@ -282,6 +338,10 @@ Hora entrega: ${horaEntrega}`;
         </div>
       </div>
     </div>
+  {:else}
+    <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: #94a3b8; border: 2px dashed #cbd5e1; border-radius: 0.5rem; margin-top: 1rem;">
+      <p style="font-size: 1.1rem; margin: 0;">No hay comandas registradas para esta sección.</p>
+    </div>
   {/each}
 </div>
 
@@ -305,24 +365,45 @@ Hora entrega: ${horaEntrega}`;
     font-size: 0.9rem;
     padding: 0.4rem 0.8rem;
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    transition: background 0.2s;
+  }
+  .btn-copiar-global:hover {
+    background: #059669 !important;
   }
 
   /* === HEADER Y NAVEGACIÓN === */
   .header {
-    background: #dc2626; /* Un rojo diablito */
+    background: #dc2626; /* Rojo Diablito Burger */
     color: white;
     padding: 1rem;
     border-radius: 0 0 1rem 1rem;
     margin-bottom: 1rem;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.05);
   }
   
-  h1 { margin: 0; font-size: 1.5rem; text-align: center; }
+  h1 { 
+    margin: 0; 
+    font-size: 1.6rem; 
+    text-align: center; 
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
   
   .filtros, .ordenacion {
     display: flex;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
     overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  /* Scrollbars sutiles para los filtros en Chromebook/móviles */
+  .filtros::-webkit-scrollbar {
+    height: 4px;
+  }
+  .filtros::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,0.3);
+    border-radius: 10px;
   }
 
   button {
@@ -333,6 +414,7 @@ Hora entrega: ${horaEntrega}`;
     border-radius: 2rem;
     font-weight: bold;
     cursor: pointer;
+    transition: all 0.2s ease;
   }
   
   button.activo {
@@ -340,13 +422,14 @@ Hora entrega: ${horaEntrega}`;
     color: white;
   }
 
-  /* === CONTROLES DE VISTA === */
+  /* === CONTROLES DE VISTA Y TIEMPO === */
   .btn-editar { background: #f59e0b; color: white; border: none; padding: 0.5rem; border-radius: 0.25rem; cursor: pointer; }
 
   .controles-vista { 
     display: flex; 
     gap: 0.5rem; 
     margin-bottom: 1rem; 
+    align-items: center;
   }
   
   .controles-vista button { 
@@ -356,6 +439,7 @@ Hora entrega: ${horaEntrega}`;
     background: #374151; 
     color: white; 
     cursor: pointer; 
+    font-size: 0.9rem;
   }
   
   .controles-vista button.activo { 
@@ -366,8 +450,9 @@ Hora entrega: ${horaEntrega}`;
   /* === CONTENEDOR PRINCIPAL === */
   .contenedor-ordenes {
     width: 100%;
-    display: grid !important; /* Forzamos Grid siempre */
+    display: grid !important;
     gap: 1rem;
+    padding-bottom: 5rem; /* Espacio para que el FAB no tape la última orden */
   }
 
   /* Vista de lista: 1 sola columna de ancho completo */
@@ -375,23 +460,27 @@ Hora entrega: ${horaEntrega}`;
     grid-template-columns: 1fr;
   }
 
-  /* Vista de cuadrícula: 2 columnas, optimizado para el contenedor de 600px */
+  /* Vista de cuadrícula: 2 columnas */
   .contenedor-ordenes.layout-cuadricula {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* En teléfonos muy angostos, la cuadrícula se convierte en 1 columna para mantener legibilidad */
+  /* En teléfonos muy angostos, la cuadrícula baja a 1 columna */
   @media (max-width: 480px) {
     .contenedor-ordenes.layout-cuadricula {
       grid-template-columns: 1fr;
     }
   }
 
-  /* Estilos específicos para las tarjetas dentro de la cuadrícula para evitar desbordes */
+  /* Optimizaciones estructurales para que las tarjetas no se desborden en cuadrícula */
   .contenedor-ordenes.layout-cuadricula .comanda-header {
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.25rem;
+    gap: 0.5rem;
+  }
+
+  .contenedor-ordenes.layout-cuadricula .comanda-header div:last-child {
+    align-self: flex-end;
   }
 
   .contenedor-ordenes.layout-cuadricula .comanda-footer {
@@ -403,6 +492,7 @@ Hora entrega: ${horaEntrega}`;
   .contenedor-ordenes.layout-cuadricula .acciones-estado {
     width: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
   }
 
   .contenedor-ordenes.layout-cuadricula .acciones-estado button {
@@ -410,51 +500,69 @@ Hora entrega: ${horaEntrega}`;
     text-align: center;
     padding: 0.4rem 0.5rem;
     font-size: 0.85rem;
+    min-width: 40px;
   }
 
-  .empty-state {
-    text-align: center;
-    color: #666;
-    padding: 2rem;
-  }
-
-  /* === TARJETAS DE COMANDAS === */
+  /* === TARJETAS DE COMANDAS Y ATENUACIÓN DE TIEMPO === */
   .tarjeta-comanda { 
     background: white; 
     padding: 1rem; 
-    border-radius: 0.5rem; 
-    box-shadow: 0 2px 5px rgba(0,0,0,0.1); 
-    border-left: 5px solid transparent; /* Transparente para que el estado lo pinte */
+    border-radius: 0.6rem; 
+    box-shadow: 0 2px 5px rgba(0,0,0,0.06); 
+    border-left: 5px solid transparent;
     width: 100%;
     box-sizing: border-box;
-    user-select: none; /* Previene selección de texto accidental al arrastrar */
+    user-select: none;
+    transition: transform 0.2s ease, opacity 0.3s ease, box-shadow 0.2s ease;
   }
 
-  /* Colores por Estado */
+  /* Efecto visual al levantar una comanda para reordenar */
+  .tarjeta-comanda:active {
+    transform: scale(0.98);
+    box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    cursor: grabbing !important;
+  }
+
+  /* Colores por defecto según el estado base de Dexie */
   .estado-creada { border-left-color: #f59e0b; }
   .estado-lista { border-left-color: #10b981; background-color: #ecfdf5; }
-  .estado-cancelada { border-left-color: #ef4444; background-color: #fef2f2; opacity: 0.8; }
+  .estado-cancelada { border-left-color: #ef4444; background-color: #fef2f2; opacity: 0.5 !important; }
 
+  /* 👈 SOPORTE EN LÍNEA: Inyección de utilidades de tiempo dinámicas */
+  :global(.border-l-orange-600) { border-left-color: #ea580c !important; }
+  :global(.border-l-blue-500)   { border-left-color: #3b82f6 !important; }
+  :global(.border-l-purple-500) { border-left-color: #a855f7 !important; }
+  
+  :global(.bg-white)            { background-color: #ffffff !important; }
+  :global(.bg-slate-50\/90)     { background-color: rgba(248, 250, 252, 0.92) !important; }
+  :global(.bg-slate-50\/70)     { background-color: rgba(248, 250, 252, 0.75) !important; }
+  
+  :global(.opacity-75)          { opacity: 0.75; }
+  :global(.opacity-65)          { opacity: 0.60; }
+
+  /* Elementos internos de la tarjeta */
   .comanda-header {
     display: flex;
     justify-content: space-between;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid #f1f5f9;
     padding-bottom: 0.5rem;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.6rem;
   }
 
-  .hora-entrega { font-weight: bold; color: #dc2626; }
+  .hora-entrega { font-weight: 700; color: #dc2626; font-size: 0.95rem; }
   
-  .items { margin: 0; padding-left: 1.2rem; }
+  .items { margin: 0; padding-left: 1.2rem; color: #1f2937; }
+  .items li { margin-bottom: 0.25rem; }
   
   .observaciones {
-    background-color: #fef2f2;
-    color: #b91c1c;
+    background-color: #fff7ed;
+    color: #c2410c;
     padding: 0.5rem;
-    border-radius: 0.25rem;
-    margin: 0.5rem 0;
-    font-size: 0.9rem;
-    border-left: 3px solid #ef4444;
+    border-radius: 0.35rem;
+    margin: 0.6rem 0;
+    font-size: 0.88rem;
+    border-left: 3px solid #f97316;
+    font-weight: 500;
   }
 
   .comanda-footer {
@@ -462,16 +570,33 @@ Hora entrega: ${horaEntrega}`;
     justify-content: space-between;
     align-items: center;
     margin-top: 1rem;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 0.6rem;
   }
   
-  .total { font-size: 1.2rem; font-weight: bold; }
+  .total { font-size: 1.25rem; font-weight: 900; color: #111827; }
   
   /* === BOTONES DE ACCIÓN === */
-  .acciones-estado { display: flex; gap: 0.5rem; }
-  .btn-listo { background: #10b981; color: white; border: none; padding: 0.5rem 1rem; border-radius: 0.25rem; cursor: pointer; font-weight: bold; }
-  .btn-cancelar { background: transparent; color: #ef4444; border: 1px solid #ef4444; padding: 0.5rem; border-radius: 0.25rem; cursor: pointer; }
-  .btn-entregar { background: #3b82f6; color: white; border: none; padding: 0.5rem 1rem; border-radius: 0.25rem; cursor: pointer; font-weight: bold; }
-  .etiqueta-roja { color: #ef4444; font-weight: bold; align-self: center; }
+  .acciones-estado { display: flex; gap: 0.4rem; }
+  
+  .acciones-estado button {
+    border-radius: 0.35rem;
+    font-size: 0.9rem;
+    padding: 0.4rem 0.8rem;
+    color: #374151;
+    background: #f3f4f6;
+  }
+  
+  .btn-listo { background: #10b981 !important; color: white !important; font-weight: bold; }
+  .btn-listo:hover { background: #059669 !important; }
+  
+  .btn-cancelar { background: transparent !important; color: #ef4444 !important; border: 1px solid #fee2e2 !important; }
+  .btn-cancelar:hover { background: #fef2f2 !important; border-color: #fca5a5 !important; }
+  
+  .btn-entregar { background: #3b82f6 !important; color: white !important; font-weight: bold; }
+  .btn-entregar:hover { background: #2563eb !important; }
+  
+  .etiqueta-roja { color: #ef4444; font-weight: bold; align-self: center; font-size: 0.9rem; }
 
   /* === BOTÓN FLOTANTE (FAB) === */
   .fab {
@@ -481,7 +606,13 @@ Hora entrega: ${horaEntrega}`;
     background: #111827;
     color: white;
     border-radius: 2rem;
-    padding: 1rem 1.5rem;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    padding: 0.8rem 1.5rem;
+    font-size: 1rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+    z-index: 50;
+  }
+  .fab:hover {
+    background: #1f2937;
+    transform: translateY(-2px);
   }
 </style>

@@ -1,19 +1,26 @@
 import Dexie, { type Table } from 'dexie';
 import {syncOrder} from './sync';
 
+export interface Product{
+  id?: number;
+  name: string;
+  price: number;
+}
+
 export interface OrderItem {
   productId: string;
   name: string;
   quantity: number;
   price : number;
+  details?: string;
 }
 
 export interface Order {
   id?: number;
   clientName: string;
-  contact: string;
-  location: string;
-  observations: string;
+  contact?: string;
+  location?: string;
+  observations?: string;
   items: OrderItem[];
   totalCost: number;
   status: 'creada' | 'lista' | 'entregada' | 'cancelada';
@@ -34,16 +41,33 @@ export interface FilterProduct {
 
 export class DiablitoDB extends Dexie {
   orders!: Table<Order, number>;
+  products!: Table<Product>;
   filterProducts!: Table<FilterProduct, string>; // <--- Declaramos la nueva tabla
 
   constructor() {
     super('DiablitoDB');
     
     // Versión 1: Nuestro esquema original
-    this.version(1).stores({
-      orders: '++id, status, createdAt, deliveryAt, syncStatus, position'
-    });
+    // Dentro de tu src/lib/db.ts
+this.version(1).stores({
+  orders: '++id, status, position, syncStatus',
+  filterProducts: 'id, name' // 👈 'id' normal (sin ++) porque tú manejas los strings (ej: 'sencilla')
+});
 
+this.on('populate', (tx) => {
+  tx.table('filterProducts').bulkAdd([
+    { id: 'sencilla', name: 'Sencilla', price: 120, enabled: true },
+    { id: 'papas-chicas', name: 'Papas chicas', price: 30, enabled: true },
+    { id: 'papas-grandes', name: 'Papas grandes', price: 50, enabled: true },
+    { id: 'especial-dia', name: 'Especial día', price: 150, enabled: true },
+    { id: 'especial-dia-combinada', name: 'Especial día combinada', price: 180, enabled: true },
+    { id: 'montecristo', name: 'Montecristo', price: 200, enabled: true },
+    { id: 'grilled-cheese', name: 'Grilled cheese', price: 100, enabled: true },
+    { id: 'choripan', name: 'Choripan', price: 80, enabled: true },
+    { id: 'carne-extra', name: 'Carne extra', price: 50, enabled: true },
+    { id: 'sandwich-tocino', name: 'Sandwich tocino', price: 120, enabled: true }
+  ]);
+});
     // Versión 2: Agregamos la tabla filterProducts
     // 'id' no lleva ++ porque nosotros le asignaremos el texto manualmente (ej: 'papas-fritas')
     this.version(2).stores({

@@ -1,7 +1,43 @@
 <script lang="ts">
-  import { db } from '$lib/db';
+  import { db, type Product } from '$lib/db';
   import { menuProducts } from '$lib/ordersStore';
+  import { liveQuery } from 'dexie';
 
+  let misProductos = $state<Product[]>([]);
+  $effect(() => {
+  const sub = liveQuery(() => db.products.toArray()).subscribe({
+    next: (result) => { misProductos = result; },
+    error: (err) => console.error("Error al cargar menú:", err)
+  });
+  return () => sub.unsubscribe();
+});
+
+// 2. FUNCIÓN: Modificar un producto existente (Cambiar precio o nombre)
+async function guardarCambiosProducto(id: number, nuevoNombre: string, nuevoPrecio: number) {
+  try {
+    await db.products.update(id, {
+      name: nuevoNombre,
+      price: nuevoPrecio
+    });
+    console.log("¡Producto actualizado en el menú!");
+  } catch (error) {
+    console.error("Error al actualizar producto:", error);
+  }
+}
+
+// 3. FUNCIÓN: Añadir un producto nuevo al menú en el futuro
+async function crearProductoNuevo(nombre: string, precio: number) {
+  await db.products.add({
+    name: nombre,
+    price: precio
+  });
+}
+
+// 4. FUNCIÓN: Eliminar un producto del menú
+async function eliminarProductoDelMenu(id: number) {
+  await db.products.delete(id);
+}
+  
   let { onClose, ordenEditar = null, modo = 'crear' } = $props();
   let esSoloLectura = $derived(modo === 'detalle');
 
@@ -9,6 +45,7 @@
   let contact = $state(ordenEditar?.contact || '');
   let location = $state(ordenEditar?.location || '');
   let observations = $state(ordenEditar?.observations || '');
+  let details = $state(ordenEditar?.details || '');
 
   // Helper for timezone-offset adjusted datetime-local string
   function getLocalISOString(date: Date) {
@@ -29,7 +66,7 @@
       : obtenerFechaPorDefecto(30)
   );
 
-  let cart = $state<{ productId: string; name: string; quantity: number; price: number }[]>(
+  let cart = $state<{ productId: string; details: string; name: string; quantity: number; price: number }[]>(
     ordenEditar?.items ? JSON.parse(JSON.stringify(ordenEditar.items)) : []
   );
 
@@ -38,7 +75,7 @@
     if (itemIndex >= 0) {
       cart[itemIndex].quantity += 1;
     } else {
-      cart.push({ productId, name, quantity: 1, price: price || 0 });
+      cart.push({ productId, details, name, quantity: 1, price: price || 0 });
     }
   }
 
@@ -97,7 +134,6 @@
     onClose();
   }
 </script>
-
 <div class="modal-backdrop">
   <div class="modal-content">
     <h2>
@@ -137,22 +173,41 @@
       {#if cart.length === 0}
         <p>Agrega productos a la orden...</p>
       {/if}
-      <ul class="cart-list">
+      <ul class="cart-list" style="padding: 0; list-style: none;">
         {#each cart as item}
-          <li class="cart-item">
-            <span class="item-name">{item.name}</span>
+          <li class="cart-item-container" style="display: flex; flex-direction: column; margin-bottom: 12px; border-bottom: 1px dashed #eee; padding-bottom: 10px;">
             
-            <div class="item-controls">
+            <div class="cart-item" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+              <span class="item-name">{item.name}</span>
+              
+              <div class="item-controls">
+                {#if !esSoloLectura}
+                  <button class="btn-qty" onclick={() => disminuirCantidad(item.productId)}>-</button>
+                {/if}
+                <span class="qty">{item.quantity}</span>
+                {#if !esSoloLectura}
+                  <button class="btn-qty" onclick={() => agregarAlCarrito(item.productId, item.name, item.price)}>+</button>
+                {/if}
+              </div>
+              
+              <span class="item-total">${item.quantity * item.price}</span>
+            </div>
+
+            <div class="item-specifications" style="margin-top: 6px; width: 100%;">
               {#if !esSoloLectura}
-                <button class="btn-qty" onclick={() => disminuirCantidad(item.productId)}>-</button>
-              {/if}
-              <span class="qty">{item.quantity}</span>
-              {#if !esSoloLectura}
-                <button class="btn-qty" onclick={() => agregarAlCarrito(item.productId, item.name, item.price)}>+</button>
+                <input 
+                  type="text" 
+                  placeholder="Modificaciones (ej: sin catsup, término medio, sin cebolla...)" 
+                  bind:value={item.details}
+                  style="width: 100%; padding: 5px 10px; font-size: 0.85rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"
+                />
+              {:else if item.details}
+                <span class="view-item-details" style="font-size: 0.85rem; color: #d97706; font-weight: 600; font-style: italic; display: block; margin-top: 2px;">
+                  ⚠️ Modificaciones: {item.details}
+                </span>
               {/if}
             </div>
-            
-            <span class="item-total">${item.quantity * item.price}</span>
+
           </li>
         {/each}
       </ul>
