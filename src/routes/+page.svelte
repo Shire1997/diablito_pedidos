@@ -51,6 +51,35 @@
     return () => sub.unsubscribe();
   });
 
+  // 🕒 Formatea el tiempo de entrega comparándolo con el día de creación de la comanda
+  function obtenerFechaEntregaTexto(deliveryAt: number, createdAt: number) {
+    const fEntrega = new Date(deliveryAt);
+    // Si por alguna razón la comanda vieja no tiene 'createdAt', usamos el momento actual como fallback
+    const fCreacion = new Date(createdAt || Date.now()); 
+    
+    const hora = fEntrega.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    
+    // Normalizamos ambas fechas a las 00:00:00 para comparar únicamente días calendario enteros
+    const dEntrega = new Date(fEntrega.getFullYear(), fEntrega.getMonth(), fEntrega.getDate());
+    const dCreacion = new Date(fCreacion.getFullYear(), fCreacion.getMonth(), fCreacion.getDate());
+    
+    // Calculamos la diferencia en días
+    const diferenciaMs = dEntrega.getTime() - dCreacion.getTime();
+    const diferenciaDias = Math.round(diferenciaMs / (1000 * 60 * 60 * 24));
+    
+    if (diferenciaDias === 0) {
+      return `Hoy a las ${hora}`;
+    } else if (diferenciaDias === 1) {
+      return `Mañana a las ${hora}`;
+    } else {
+      // Formato para días más lejanos: "Viernes, 10 de jul a las 20:30"
+      const opciones: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'short' };
+      const fechaFormateada = fEntrega.toLocaleDateString('es-MX', opciones);
+      // Capitalizamos la primera letra del día de la semana
+      return `${fechaFormateada.charAt(0).toUpperCase() + fechaFormateada.slice(1)} a las ${hora}`;
+    }
+  }
+
   // 👈 NUEVA FUNCIÓN: Evalúa con precisión matemática los días naturales restantes
   function getOrderTiming(timestamp: number) {
     const today = new Date();
@@ -76,18 +105,64 @@
     return { isFuture: true, badge: dateLabel, cssClass: 'border-l-purple-500 bg-slate-50/70 opacity-65' };
   }
 
-  // 👈 NUEVA RUNA DERIVADA: El motor reactivo que filtra y ordena lo que la cocina ve en pantalla
-  let ordenesFiltradas = $derived(
-    ordenesPendientes
+  // 🎯 FILTRO DEFINITIVO: Reactividad cruzada corregida para Svelte 5
+  let ordenesFiltradas = $derived.by(() => {
+    // 1. REGISTRO DE DEPENDENCIAS EXTRAÍDAS AL INICIO (Crucial para que Svelte rastree los cambios siempre)
+    const filtroProducto = $selectedProductFilter;
+    const productosMenu = $menuProducts;
+    const modoVista = viewMode;
+    const poolOrdenes = ordenesPendientes;
+
+    // Desglosamos la fecha de hoy local para comparar limpiamente año, mes y día
+    const ahora = new Date();
+    const anioHoy = ahora.getFullYear();
+    const mesHoy = ahora.getMonth();
+    const diaHoy = ahora.getDate();
+
+    return poolOrdenes
       .filter(order => {
-        if (viewMode === 'today') {
-          const timing = getOrderTiming(order.deliveryAt);
-          return !timing.isFuture; // Oculta programaciones futuras si estamos en modo diario
+        // --- FASE 1: EVALUACIÓN DE TIEMPO (Hoy vs Todas) ---
+        if (modoVista === 'today') {
+          const fechaOrden = new Date(order.deliveryAt);
+          const esDeHoy = fechaOrden.getFullYear() === anioHoy &&
+                            fechaOrden.getMonth() === mesHoy &&
+                            fechaOrden.getDate() === diaHoy;
+          
+          if (!esDeHoy) return false; // Si estamos en modo "Hoy" y no coincide el día, se descarta
         }
-        return true; // Muestra todo el calendario
+
+        // --- FASE 2: EVALUACIÓN DE PRODUCTO SELECCIONADO ---
+        if (filtroProducto !== 'todos') {
+          const productoEnCatalogo = productosMenu?.find(p => p.id == filtroProducto);
+          
+          // Buscamos por nombre limpio (retrocompatible) o por ID exacto
+          const nombreTarget = productoEnCatalogo 
+            ? productoEnCatalogo.name.toLowerCase().trim() 
+            : String(filtroProducto).toLowerCase().trim();
+
+          const contieneProducto = order.items?.some(item => {
+            if (!item) return false;
+
+            // Validación por ID (Órdenes nuevas)
+            if (item.id == filtroProducto || item.productId == filtroProducto) {
+              return true;
+            }
+
+            // Validación por Nombre parcial (Órdenes antiguas de Dexie)
+            if (item.name) {
+              return item.name.toLowerCase().trim().includes(nombreTarget);
+            }
+
+            return false;
+          });
+
+          if (!contieneProducto) return false; // Si no tiene el producto de la botonera, se descarta
+        }
+
+        return true; // Pasa ambas pruebas con éxito
       })
-      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)) // Mantiene el orden del arrastre
-  );
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)); // Mantiene el orden del Drag & Drop
+  });
 
   function abrirCrear() {
     ordenEditando = null;
@@ -123,36 +198,89 @@
   }
 
   // --- MODIFICADO: COPIAR COMANDAS A PORTAPAPELES (Ahora lee de ordenesFiltradas) ---
-  async function copiarComandas() {
-    if (selectedOrderIds.length === 0) return;
+  async function copiarComandasAlPortapapeles(ordenesACopiar: any[]) {
+    // SALVAVIDAS: Si lo que llegó no es un arreglo (ej: llegó un MouseEvent), lo frenamos
+    if (!Array.isArray(ordenesACopiar)) {
+      console.warn("Se esperaba un arreglo de órdenes.");
+      return;
+    }
+    
+    if (ordenesACopiar.length === 0) return;
 
-    const ordenesACopiar = ordenesFiltradas.filter(o => selectedOrderIds.includes(o.id));
+    let textoCompleto = "";
 
-    const textoFormateado = ordenesACopiar.map(order => {
-      const horaCreacion = order.createdAt ? new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'No registrada';
-      const horaEntrega = order.deliveryAt ? new Date(order.deliveryAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'No registrada';
+    ordenesACopiar.forEach((orden, index) => {
+      // 👈 Aquí integramos el formateador inteligente pasándole ambos timestamps
+      const tiempoEntregaTexto = obtenerFechaEntregaTexto(orden.deliveryAt, orden.createdAt);
+
+      textoCompleto += `🍔 *DIABLITO BURGER* 🍔\n`;
+      textoCompleto += `👤 *Cliente:* ${orden.clientName}\n`;
+      textoCompleto += `⏰ *Entrega:* ${tiempoEntregaTexto}\n`; // <-- Resultado dinámico
       
-      // Ajustado para incluir también los detalles de las especificaciones del producto si existen
-      const pedidoStr = order.items.map(i => {
-        return `${i.quantity}x ${i.name}${i.details ? ` (Nota: ${i.details})` : ''}`;
-      }).join(', ');
+      if (orden.contact) textoCompleto += `📞 *Teléfono:* ${orden.contact}\n`;
+      if (orden.location) textoCompleto += `📍 *Dirección:* ${orden.location}\n`;
+      
+      textoCompleto += `--------------------------------\n`;
+      
+      orden.items.forEach((item: any) => {
+        textoCompleto += `▪️ ${item.quantity}x ${item.name}\n`;
+        if (item.details) textoCompleto += `   ↳ ⚠️ _${item.details}_\n`;
+      });
+      
+      if (orden.observations) {
+        textoCompleto += `--------------------------------\n`;
+        textoCompleto += `📝 *Notas:* ${orden.observations}\n`;
+      }
+      
+      textoCompleto += `--------------------------------\n`;
+      textoCompleto += `💰 *Total a pagar:* $${orden.totalCost || 0}\n`;
+      
+      // Separador entre comandas si se copian varias juntas
+      if (index < ordenesACopiar.length - 1) {
+        textoCompleto += `\n============ NEXT ORDER ============\n\n`;
+      }
+    });
 
-      return `Hora creación: ${horaCreacion}
-Nombre: ${order.clientName || ''}
-Contacto: ${order.contact || 'Sin contacto'}
-Ubicación: ${order.location || 'Sin ubicación'}
-Observaciones: ${order.observations || ''}
-Pedido: ${pedidoStr}
-Costo: $${order.totalCost || 0}
-Hora entrega: ${horaEntrega}`;
-    }).join('\n\n====================\n\n');
-
+    // 2. SISTEMA DE COPIADO HÍBRIDO (Resistente a entornos no seguros)
     try {
-      await navigator.clipboard.writeText(textoFormateado);
-      alert(`¡${ordenesACopiar.length} comanda(s) copiada(s) al portapapeles!`);
-      selectedOrderIds = []; 
+      // Intento A: Método moderno (Solo funciona en localhost o HTTPS)
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(textoCompleto);
+        //
+        // toast.show('Comanda copiada al portapapeles 📋', 'success');
+      } 
+      // Intento B: Fallback de emergencia (Funciona en IPs locales, HTTP y móviles viejos)
+      else {
+        const textarea = document.createElement('textarea');
+        textarea.value = textoCompleto;
+        
+        // Lo hacemos invisible pero presente en el documento
+        textarea.style.position = 'fixed';
+        textarea.style.top = '0';
+        textarea.style.left = '0';
+        textarea.style.opacity = '0';
+        
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        
+        // Ejecutamos el comando clásico de copiado
+        const copiadoExitoso = document.execCommand('copy');
+        document.body.removeChild(textarea);
+
+        if (copiadoExitoso) {
+          //toast.show('Comanda copiada con éxito 📋', 'success');
+        } else {
+          throw new Error('El navegador denegó el comando execCommand');
+        }
+      }
     } catch (err) {
-      console.error("Error al copiar al portapapeles:", err);
+      console.error('Error al intentar copiar al portapapeles:', err);
+      //toast.show('No se pudo copiar automáticamente ⚠️', 'error');
+      
+      // Fallback definitivo: Si todo falla, abrimos un prompt para que puedas copiar a mano
+      // Esto salva el día en tablets de cocina muy viejas si llega a fallar el DOM
+      window.prompt("Tu navegador bloqueó el portapapeles automático. Copia el texto aquí abajo:", textoCompleto);
     }
   }
 
@@ -221,7 +349,12 @@ Hora entrega: ${horaEntrega}`;
     <h1>Diablito Burger</h1>
     <div style="display: flex; gap: 1rem; align-items: center;">
       {#if selectedOrderIds.length > 0}
-        <button onclick={copiarComandas} class="btn-copiar-global">
+        <button onclick={() => {
+          const seleccionadas = ordenesPendientes.filter(o => selectedOrderIds.includes(o.id));
+          copiarComandasAlPortapapeles(seleccionadas);
+        }} 
+        disabled={selectedOrderIds.length === 0}
+        class="btn-copiar-global">
           📋 Copiar ({selectedOrderIds.length})
         </button>
       {/if}
