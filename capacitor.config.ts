@@ -6,8 +6,9 @@ const config: CapacitorConfig = {
   webDir: 'build',
 
 server: {
-  url: 'http://192.168.1.68:5173',
-  cleartext: true
+  url: 'http://100.111.252.75:8080',
+  cleartext: true,
+  allowNavigation:['100.111.252.75']
   }
 };
 
