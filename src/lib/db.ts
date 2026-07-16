@@ -72,7 +72,7 @@ this.on('populate', (tx) => {
     // Versión 2: Agregamos la tabla filterProducts
     // 'id' no lleva ++ porque nosotros le asignaremos el texto manualmente (ej: 'papas-fritas')
     this.version(2).stores({
-      orders: 'id, status, createdAt, deliveryAt, syncStatus, position, pocketbaseId',
+      orders: '++id, status, createdAt, deliveryAt, syncStatus, position, pocketbaseId',
       filterProducts: 'id, name, enabled'
     });
   }
