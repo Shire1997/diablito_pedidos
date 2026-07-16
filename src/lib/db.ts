@@ -51,7 +51,7 @@ export class DiablitoDB extends Dexie {
   filterProducts!: Table<FilterProduct, string>; // <--- Declaramos la nueva tabla
 
   constructor() {
-    super('DiablitoDB');
+    super('DiablitoDB_v2');
 
 
 this.on('populate', (tx) => {
