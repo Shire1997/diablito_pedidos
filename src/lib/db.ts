@@ -52,13 +52,7 @@ export class DiablitoDB extends Dexie {
 
   constructor() {
     super('DiablitoDB');
-    
-    // Versión 1: Nuestro esquema original
-    // Dentro de tu src/lib/db.ts
-this.version(1).stores({
-  orders: '++id, status, position, syncStatus',
-  filterProducts: 'id, name' // 👈 'id' normal (sin ++) porque tú manejas los strings (ej: 'sencilla')
-});
+
 
 this.on('populate', (tx) => {
   tx.table('filterProducts').bulkAdd([
@@ -78,7 +72,7 @@ this.on('populate', (tx) => {
     // Versión 2: Agregamos la tabla filterProducts
     // 'id' no lleva ++ porque nosotros le asignaremos el texto manualmente (ej: 'papas-fritas')
     this.version(2).stores({
-      orders: '++id, status, createdAt, deliveryAt, syncStatus, position',
+      orders: 'id, status, createdAt, deliveryAt, syncStatus, position, pocketbaseId',
       filterProducts: 'id, name, enabled'
     });
   }
