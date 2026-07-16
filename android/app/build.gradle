@@ -7,7 +7,7 @@ android {
         applicationId "com.diablitoburger.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 15 // Cambiado de 1.5 a entero 15 (o usa 1)
+        versionCode  // Cambiado de 1.5 a entero 15 (o usa 1)
         versionName "1.5"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

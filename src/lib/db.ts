@@ -4,7 +4,7 @@ import {syncOrder} from './sync';
 import PocketBase from 'pocketbase';
 
 // Usamos la IP de tu Tailscale
-export const pb = new PocketBase('http://100.111.252.75:8090');
+export const pb = new PocketBase('http://100.111.252.75:8080');
 
 export interface Product{
   id?: number;
