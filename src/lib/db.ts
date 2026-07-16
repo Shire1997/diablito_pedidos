@@ -88,14 +88,21 @@ db.orders.hook('creating', function (primKey, obj, transaction) {
   };
 });
 
-// ✅ HOOK UPDATING CORREGIDO
+// ✅ HOOK UPDATING CORREGIDO: Evita bucles infinitos de sincronización
 db.orders.hook('updating', function(mods: any, primKey, obj, transaction) {
-  // Si la actualización es justamente porque ya se sincronizó, detenemos el bucle
-  if (mods.syncStatus === 'synced') return;
+  // Obtenemos qué campos se están modificando
+  const camposModificados = Object.keys(mods);
 
+  // Si los únicos campos que cambiaron son 'syncStatus' o 'pocketbaseId',
+  // significa que es una actualización interna de la sincronización. ¡No hacemos nada!
+  const esSoloMetadataSincronizacion = camposModificados.every(
+    campo => campo === 'syncStatus' || campo === 'pocketbaseId'
+  );
+
+  if (esSoloMetadataSincronizacion) return;
+
+  // Si se modificó el nombre, items, etc., entonces sí sincronizamos los cambios nuevos
   this.onsuccess = function() {
-    // Usamos 'primKey' directamente de los argumentos de arriba, 
-    // porque en un update el ID ya se conoce perfectamente.
     syncOrder(primKey);
   };
 });
