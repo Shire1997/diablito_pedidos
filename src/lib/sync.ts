@@ -2,7 +2,7 @@ import PocketBase from 'pocketbase';
 import { db, type Order } from './db'; 
 
 // Buena práctica: Quitar el '/' del final de la URL para evitar problemas de rutas en el SDK
-const pb = new PocketBase('https://honest-papayas-switch.loca.lt');
+const pb = new PocketBase('https://100.111.252.75:8080');
 export async function syncOrder(orderId: number) {
   if(!orderId || typeof orderId !== 'number'){
     console.warn("⚠️ [Sync] Se intentó sincronizar una orden sin un ID numérico válido:", orderId);
