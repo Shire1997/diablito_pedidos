@@ -69,9 +69,9 @@ this.on('populate', (tx) => {
     { id: 'sandwich-PB&J', name: 'PB&J', price: 80, enabled: true }
   ]);
 });
-    // Versión 2: Agregamos la tabla filterProducts
+    // Versión 3: Agregamos la tabla filterProducts
     // 'id' no lleva ++ porque nosotros le asignaremos el texto manualmente (ej: 'papas-fritas')
-    this.version(2).stores({
+    this.version(3).stores({
       orders: '++id, status, createdAt, deliveryAt, syncStatus, position, pocketbaseId',
       filterProducts: 'id, name, enabled'
     });
