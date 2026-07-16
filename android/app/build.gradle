@@ -7,8 +7,8 @@ android {
         applicationId "com.diablitoburger.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 1.5
+        versionName "1.5"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -20,6 +20,17 @@ android {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }debug {
+            // 3. (OPCIONAL) Usa la misma firma en debug para poder actualizar libremente en tus pruebas
+            signingConfig signingConfigs.release
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file("diablitoburger.jks")
+            storePassword "T71sjB2R"             keyAlias "diablito-alias"
+            keyPassword "T71sjB2R" // Pon la misma clave aquí
         }
     }
 }

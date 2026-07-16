@@ -1,6 +1,11 @@
 import Dexie, { type Table } from 'dexie';
 import {syncOrder} from './sync';
 
+import PocketBase from 'pocketbase';
+
+// Usamos la IP de tu Tailscale
+export const pb = new PocketBase('http://100.111.252.75:8090');
+
 export interface Product{
   id?: number;
   name: string;
@@ -8,7 +13,7 @@ export interface Product{
 }
 
 export interface OrderItem {
-  id: string;
+  id?: string;
   productId: string;
   name: string;
   quantity: number;
@@ -24,7 +29,7 @@ export interface Order {
   observations?: string;
   items: OrderItem[];
   totalCost: number;
-  status: 'creada' | 'lista' | 'entregada' | 'cancelada';
+  status: 'creada' | 'lista' | 'en entrega' | 'entregada' | 'cancelada';
   createdAt: number;
   deliveryAt: number;
   pocketbaseId?: string;

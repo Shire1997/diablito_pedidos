@@ -1,10 +1,15 @@
 <script lang="ts">
+  
+  import PaymentModal from '$lib/components/PaymentModal.svelte';
   import { filteredOrders, orderBy, selectedProductFilter, menuProducts } from '$lib/ordersStore';
   import VistaChef from '$lib/components/VistaChef.svelte';
   import { db, type Order } from '$lib/db';
   import OrderForm from '$lib/components/OrderForm.svelte';
   import { liveQuery } from 'dexie';
+  import ToastContainer from '$lib/components/ToastContainer.svelte';
+  import { toast } from '$lib/toast.svelte';
 
+  let ordenParaCobrar = $state<any| null>(null);  
   let appState = $state({ modo: 'shopper' });
 
   // Variable de estado para controlar si el modal se muestra o no
@@ -23,9 +28,63 @@
   let selectedOrderIds = $state<any[]>([]);
   let draggedIndex = $state<number | null>(null);
   
-  // función para marcar como lista
-  async function marcarListo(id: number){
-    await db.orders.update(id, { status: 'lista', syncStatus: 'pending'});
+
+
+  // 📲 Función auxiliar para generar el mensaje de camino
+  async function copiarMensajeEnvio(nombreCliente: string) {
+    const texto = `Hola ${nombreCliente}, tu pedido de diablito burger está en camino 🍔👹`;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(texto);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = texto;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      toast.show('Mensaje de camino copiado 📲', 'success');
+    } catch (err) {
+      console.error('Error al copiar:', err);
+    }
+  }
+
+  // 🛠️ Tu función marcarListo ahora es multi-etapa
+ async function marcarListo(orden: any) {
+    // Si la orden no tiene ID o viene corrupta, frenamos de inmediato
+    if (!orden || !orden.id) {
+      console.error("La orden no tiene un ID válido:", orden);
+      toast.show("Error: Orden inválida ⚠️", "error");
+      return;
+    }
+
+    try {
+      const estadoActual = orden.status || 'creada';
+
+      if (estadoActual === 'creada') {
+        // 1. De la cocina a la barra
+        await db.orders.update(orden.id, { status: 'lista' });
+        toast.show('¡Pedido listo en barra! 📦', 'success');
+        
+      } else if (estadoActual === 'lista') {
+        // 2. De la barra al repartidor
+        // 💡 Si aquí se congela, el 'catch' nos dirá el motivo exacto en la consola
+        await db.orders.update(orden.id, { status: 'en entrega' }); 
+        await copiarMensajeEnvio(orden.clientName); 
+        
+      } else if (estadoActual === 'en entrega') {
+        // 3. Abrir el modal de cobro
+        ordenParaCobrar = orden; 
+      }
+    } catch (error) {
+      // 🔥 Salvavidas: Esto evita que el botón se quede congelado si la DB falla
+      console.error("Error detectado en el flujo de marcarListo:", error);
+      toast.show("No se pudo actualizar el estado en la base de datos ⚠️", "error");
+    }
   }
 
   async function cargarHistorial(){
@@ -247,7 +306,7 @@
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(textoCompleto);
         //
-        // toast.show('Comanda copiada al portapapeles 📋', 'success');
+        toast.show('Comanda copiada al portapapeles 📋', 'success');
       } 
       // Intento B: Fallback de emergencia (Funciona en IPs locales, HTTP y móviles viejos)
       else {
@@ -269,14 +328,14 @@
         document.body.removeChild(textarea);
 
         if (copiadoExitoso) {
-          //toast.show('Comanda copiada con éxito 📋', 'success');
+          toast.show('Comanda copiada con éxito 📋', 'success');
         } else {
           throw new Error('El navegador denegó el comando execCommand');
         }
       }
     } catch (err) {
       console.error('Error al intentar copiar al portapapeles:', err);
-      //toast.show('No se pudo copiar automáticamente ⚠️', 'error');
+      toast.show('No se pudo copiar automáticamente ⚠️', 'error');
       
       // Fallback definitivo: Si todo falla, abrimos un prompt para que puedas copiar a mano
       // Esto salva el día en tablets de cocina muy viejas si llega a fallar el DOM
@@ -333,6 +392,7 @@
     }
   }
 </script>
+
 <div class="modo-switcher" style="padding: 1rem; background: #eee;">
   <button onclick={() => appState.modo = 'shopper'}>🛵 Shopper</button>
   <button onclick={() => appState.modo = 'chef'}>👨‍🍳 Chef</button>
@@ -457,15 +517,26 @@
       
       <div class="comanda-footer">
         <span class="total">${order.totalCost}</span>
-        <div class="acciones-estado">
+       <div class="acciones-estado">
           {#if order.status === 'creada'}
             <button onclick={() => abrirDetalle(order)}>👁️</button>
             <button class="btn-editar" onclick={() => editarOrden(order)}>✏️</button>
             <button class="btn-cancelar" onclick={() => cambiarEstado(order.id, 'cancelada')}>Cancelar</button>
-            <button class="btn-listo" onclick={() => cambiarEstado(order.id, 'lista')}>¡Listo!</button>
-          {:else if order.status === 'lista'}
-            <button class="btn-entregar" onclick={() => cambiarEstado(order.id, 'entregada')}>Entregar</button>
-          {:else if order.status === 'cancelada'}
+          {/if}
+
+          {#if order.status !== 'cancelada' && order.status !== 'entregada'}
+            <button class="btn-accion {order.status}" onclick={() => marcarListo(order)}>
+              {#if order.status === 'creada'}
+                👨‍🍳 Marcar Listo
+              {:else if order.status === 'lista'}
+                🛵 Enviar Pedido
+              {:else if order.status === 'en entrega'}
+                ✅ Entregado
+              {/if}
+            </button>
+          {/if}
+
+          {#if order.status === 'cancelada'}
             <span class="etiqueta-roja">Cancelada</span>
           {/if}
         </div>
@@ -489,6 +560,10 @@
     onClose={() => { mostrarFormulario = false; ordenEditando = null; }} 
   />
 {/if}
+
+<main>
+  <slot /></main>
+<ToastContainer />
 
 <style>
   /* === NUEVO ESTILO: BOTÓN COPIAR EN HEADER === */
