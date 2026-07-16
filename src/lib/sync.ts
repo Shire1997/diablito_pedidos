@@ -5,6 +5,7 @@ import { db, type Order } from './db';
 
 // Buena práctica: Quitar el '/' del final de la URL para evitar problemas de rutas en el SDK
 const pb = new PocketBase('http://100.111.252.75:8090');
+
 export async function syncOrder(orderId: number) {
   if(!orderId || typeof orderId !== 'number'){
     console.warn("⚠️ [Sync] Se intentó sincronizar una orden sin un ID numérico válido:", orderId);
@@ -22,41 +23,38 @@ export async function syncOrder(orderId: number) {
     totalCost: order.totalCost,
     status: order.status,
     observations: order.observations,
-    deliveryAt: order.deliveryAt
-    // ❌ EXCLUIMOS 'id', 'syncStatus' y 'pocketbaseId' para que PocketBase no los rechace
+    deliveryAt: order.deliveryAt ? new Date(order.deliveryAt).toISOString() : null,
+    createdAt: order.createdAt ? new Date(order.createdAt).toISOString() : null
   };
 
   try {
     if (order.pocketbaseId) {
-      // Actualizar orden existente
       await pb.collection('orders').update(order.pocketbaseId, datosParaNube);
       console.log(`🔄 [Sync] Orden #${orderId} actualizada en la nube.`);
     } else {
-      // Crear nueva orden en la nube
       const record = await pb.collection('orders').create(datosParaNube);
+      // Esto modificará 'pocketbaseId', pero gracias al nuevo hook de db.ts, no causará bucle infinito
       await db.orders.update(orderId, { pocketbaseId: record.id } as any);
       console.log(`✅ [Sync] Orden #${orderId} creada en la nube con ID: ${record.id}`);
     }
     await db.orders.update(orderId, { syncStatus: 'synced' } as any);
   } catch (e: any) {
-    // 2. LOG DETALLADO: Si el error es de PocketBase (400), ahora sí lo verás en la consola
     if (e.status === 400) {
       console.error("❌ [Sync] Error de validación en PocketBase. Revisa que los campos coincidan:", e.data);
     } else {
-      console.warn("📶 [Sync] Modo Offline activo: Los datos se guardaron localmente, se subirán al volver la red.");
+      console.warn("📶 [Sync] Modo Offline activo: Los datos se guardaron localmente.");
     }
     await db.orders.update(orderId, { syncStatus: 'pending' } as any);
   }
 }
 
-// ... El resto de tus funciones (iniciarEscuchaTiempoReal, descargarOrdenesIniciales, etc.) quedan exactamente IGUAL ...
 export function iniciarEscuchaTiempoReal() {
   pb.collection('orders').subscribe('*', async (e) => {
     const record = e.record;
     const ordenLocal = await db.orders.where('pocketbaseId').equals(record.id).first();
 
     if (e.action === 'create' || e.action === 'update') {
-      // Construimos el objeto asegurando todos los campos requeridos, incluyendo 'createdAt'
+      // ✅ CORRECCIÓN: Convertimos 'deliveryAt' y 'created' a número (timestamp) antes de guardar en local
       const datosOrden = {
         clientName: record.clientName,
         contact: record.contact || record.phone || '', 
@@ -65,14 +63,13 @@ export function iniciarEscuchaTiempoReal() {
         totalCost: record.totalCost,
         status: record.status,
         observations: record.observations,
-        deliveryAt: record.deliveryAt,
-        createdAt: record.createdAt ? new Date(record.createdAt).getTime() : Date.now(), 
+        deliveryAt: record.deliveryAt ? new Date(record.deliveryAt).getTime() : Date.now(),
+        createdAt: (record.createdAt || record.created) ? new Date(record.createdAt || record.created).getTime() : Date.now(), 
         pocketbaseId: record.id,
         syncStatus: 'synced' as const
       };
 
       if (ordenLocal) {
-        // Usamos 'as any' para evitar que Dexie se confunda con el tipado del array 'items'
         await db.orders.update(ordenLocal.id!, datosOrden as any);
       } else {
         await db.orders.add(datosOrden as Order);
@@ -96,6 +93,7 @@ export async function descargarOrdenesIniciales() {
     for (const record of records) {
       const ordenLocal = await db.orders.where('pocketbaseId').equals(record.id).first();
       
+      // ✅ CORRECCIÓN: Convertimos 'deliveryAt' y 'created' a número (timestamp) antes de guardar en local
       const datosOrden = {
         clientName: record.clientName,
         contact: record.contact || record.phone || '',
@@ -104,8 +102,8 @@ export async function descargarOrdenesIniciales() {
         totalCost: record.totalCost,
         status: record.status,
         observations: record.observations,
-        deliveryAt: record.deliveryAt,
-        createdAt: record.createdAt ? new Date(record.createdAt).getTime() : Date.now(),
+        deliveryAt: record.deliveryAt ? new Date(record.deliveryAt).getTime() : Date.now(),
+        createdAt: (record.createdAt || record.created) ? new Date(record.createdAt || record.created).getTime() : Date.now(),
         pocketbaseId: record.id,
         syncStatus: 'synced' as const
       };
