@@ -7,7 +7,7 @@ android {
         applicationId "com.diablitoburger.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1.5
+        versionCode 15 // Cambiado de 1.5 a entero 15 (o usa 1)
         versionName "1.5"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -16,21 +16,25 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+
+    // Movido aquí arriba para que buildTypes pueda leerlo sin dar null
+    signingConfigs {
+        release {
+            storeFile file("diablitoburger.jks")
+            storePassword "T71sjB2R"             
+            keyAlias "diablito-alias"
+            keyPassword "T71sjB2R" 
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-        }debug {
-            // 3. (OPCIONAL) Usa la misma firma en debug para poder actualizar libremente en tus pruebas
-            signingConfig signingConfigs.release
         }
-    }
-
-    signingConfigs {
-        release {
-            storeFile file("diablitoburger.jks")
-            storePassword "T71sjB2R"             keyAlias "diablito-alias"
-            keyPassword "T71sjB2R" // Pon la misma clave aquí
+        debug {
+            // Ahora esto funcionará correctamente porque 'signingConfigs' ya está definido arriba
+            signingConfig signingConfigs.release
         }
     }
 }
