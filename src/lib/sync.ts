@@ -1,3 +1,4 @@
+// src/lib/sync.ts
 import { db, type Order } from './db';
 import PocketBase from 'pocketbase';
 
@@ -129,5 +130,25 @@ export async function descargarOrdenesIniciales() {
     console.log("📥 [Sync] Órdenes iniciales descargadas con éxito.");
   } catch (error) {
     console.error("Error al descargar órdenes iniciales:", error);
+  }
+}
+
+// ✅ FUNCIÓN RECUPERADA: Sincroniza órdenes locales marcadas como 'pending' cuando vuelve internet
+export async function sincronizarPendientesOffline() {
+  if (!navigator.onLine) return;
+
+  try {
+    const pendientes = await db.orders.where('syncStatus').equals('pending').toArray();
+    if (pendientes.length === 0) return;
+
+    console.log(`📡 [Sync] Sincronizando ${pendientes.length} órdenes que se crearon sin internet...`);
+    
+    for (const orden of pendientes) {
+      if (orden.id) {
+        await syncOrder(orden.id);
+      }
+    }
+  } catch (error) {
+    console.error("❌ Error al procesar la sincronización offline diferida:", error);
   }
 }
