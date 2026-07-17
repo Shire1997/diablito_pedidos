@@ -80,28 +80,21 @@ this.on('populate', (tx) => {
 
 export const db = new DiablitoDB();
 
-// ✅ HOOK CREATING CORREGIDO: Usamos 'this.onsuccess' para capturar el ID real generado
-db.orders.hook('creating', function (primKey, obj, transaction) {
+// db.ts - Reemplaza la sección de hooks al final
+
+// ✅ HOOK CREATING: Ignora si el origen es la sincronización
+db.orders.hook('creating', function (primKey, obj, transaction: any) {
+  if (transaction.source === 'sync') return;
+
   this.onsuccess = function (actualPrimaryKey) {
-    // actualPrimaryKey ya es el número real (1, 2, 3...) asignado por Dexie
     syncOrder(actualPrimaryKey);
   };
 });
 
-// ✅ HOOK UPDATING CORREGIDO: Evita bucles infinitos de sincronización
-db.orders.hook('updating', function(mods: any, primKey, obj, transaction) {
-  // Obtenemos qué campos se están modificando
-  const camposModificados = Object.keys(mods);
+// ✅ HOOK UPDATING: Ignora si el origen es la sincronización
+db.orders.hook('updating', function(mods: any, primKey, obj, transaction: any) {
+  if (transaction.source === 'sync') return;
 
-  // Si los únicos campos que cambiaron son 'syncStatus' o 'pocketbaseId',
-  // significa que es una actualización interna de la sincronización. ¡No hacemos nada!
-  const esSoloMetadataSincronizacion = camposModificados.every(
-    campo => campo === 'syncStatus' || campo === 'pocketbaseId'
-  );
-
-  if (esSoloMetadataSincronizacion) return;
-
-  // Si se modificó el nombre, items, etc., entonces sí sincronizamos los cambios nuevos
   this.onsuccess = function() {
     syncOrder(primKey);
   };
