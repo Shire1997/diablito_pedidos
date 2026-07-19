@@ -5,7 +5,6 @@ import PocketBase, { ClientResponseError } from 'pocketbase';
 export const pb = new PocketBase('http://100.111.252.75:8090');
 let estaProcesando = false;
 
-// 🔥 EL MOTOR CENTRAL: Procesa la cola en estricto orden FIFO
 export async function procesarColaSincronizacion() {
   if (estaProcesando || !navigator.onLine) return;
   estaProcesando = true;
@@ -20,7 +19,6 @@ export async function procesarColaSincronizacion() {
     const { id: taskId, orderId } = tarea;
     const order = await db.orders.get(orderId);
 
-    // Si la orden ya no existe localmente, removemos la tarea fantasma
     if (!order) {
       await db.syncQueue.delete(taskId!);
       estaProcesando = false;
@@ -40,57 +38,53 @@ export async function procesarColaSincronizacion() {
       createdAt: order.createdAt ? new Date(order.createdAt).toISOString() : new Date().toISOString()
     };
 
+    let record;
     if (order.pocketbaseId) {
-      await pb.collection('orders').update(order.pocketbaseId, datosParaNube);
+      record = await pb.collection('orders').update(order.pocketbaseId, datosParaNube);
       console.log(`🔄 [Cola] Orden #${orderId} actualizada en la nube.`);
     } else {
-      const record = await pb.collection('orders').create(datosParaNube);
-      
-      await db.transaction('rw', db.orders, async (tx: any) => {
-        tx.source = 'sync';
-        await db.orders.update(orderId, { pocketbaseId: record.id, syncStatus: 'synced' });
-      });
-      console.log(`✅ [Cola] Orden #${orderId} creada en la nube con ID: ${record.id}`);
+      record = await pb.collection('orders').create(datosParaNube);
+      console.log(`✅ [Cola] Orden #${orderId} creada en la nube.`);
     }
 
-    // Aseguramos estado sincronizado local
+    // 🌟 Sincronizamos el updatedAt local EXACTAMENTE con el timestamp del servidor PocketBase
+    const serverTimestamp = new Date(record.updated).getTime();
+
     await db.transaction('rw', db.orders, async (tx: any) => {
       tx.source = 'sync';
-      await db.orders.update(orderId, { syncStatus: 'synced' });
+      await db.orders.update(orderId, { 
+        pocketbaseId: record.id, 
+        syncStatus: 'synced',
+        updatedAt: serverTimestamp 
+      });
     });
 
-    // Éxito: Eliminamos de la cola
     await db.syncQueue.delete(taskId!);
-
     estaProcesando = false;
     setTimeout(procesarColaSincronizacion, 10);
 
   } catch (error) {
     estaProcesando = false;
-
-    // 🛡️ SOLUCIÓN AL POISON PILL: Si el error es culpa del cliente/datos (400-499), descartamos la tarea
     if (error instanceof ClientResponseError && error.status >= 400 && error.status < 500) {
-      console.error("❌ [Cola] Error de validación crítico. Descartando tarea dañada para evitar bloqueo:", error.data);
+      console.error("❌ [Cola] Error de validación. Descartando tarea dañado:", error.data);
       const tareaFallida = await db.syncQueue.orderBy('id').first();
       if (tareaFallida) await db.syncQueue.delete(tareaFallida.id!);
       setTimeout(procesarColaSincronizacion, 10);
     } else {
-      // Si es error de red (status 0 o 5xx), pausamos la cola de manera segura
-      console.warn("📶 [Cola] Error de red o servidor. Fila pausada temporalmente.");
+      console.warn("📶 [Cola] Error de red o servidor. Fila pausada.");
     }
   }
 }
 
-// ✅ REFACTORIZADO: Ahora centraliza todo a través de la cola FIFO para evitar colisiones
 export async function sincronizarPendientesOffline() {
   if (!navigator.onLine) return;
-  console.log("📡 [Sync] Conexión restaurada. Procesando cola de sincronización...");
   procesarColaSincronizacion();
 }
 
 export function iniciarEscuchaTiempoReal() {
   pb.collection('orders').subscribe('*', async (e) => {
     const record = e.record;
+    const serverUpdated = new Date(record.updated).getTime();
 
     await db.transaction('rw', db.orders, async (tx: any) => {
       tx.source = 'sync';
@@ -98,9 +92,10 @@ export function iniciarEscuchaTiempoReal() {
       const ordenLocal = await db.orders.where('pocketbaseId').equals(record.id).first();
 
       if (e.action === 'create' || e.action === 'update') {
-        // 🛡️ SOLUCIÓN AL CLOBBERING: Si la orden local tiene cambios pendientes, NO la sobrescribimos con datos viejos del server
-        if (ordenLocal && ordenLocal.syncStatus === 'pending') {
-          console.log(`⏳ [Realtime] Ignorando cambio externo para la orden #${ordenLocal.id} porque tiene cambios locales pendientes.`);
+        // 🛡️ ESCUDO ANTI-REVERSIÓN (Last-Write-Wins):
+        // Si la versión local es más nueva o igual a la del servidor, ignoramos el evento externo.
+        if (ordenLocal && serverUpdated <= ordenLocal.updatedAt) {
+          console.log(`🛡️ [Realtime] Cambio externo ignorado para orden #${ordenLocal.id} (El dato local es más reciente o idéntico).`);
           return;
         }
 
@@ -114,6 +109,7 @@ export function iniciarEscuchaTiempoReal() {
           observations: record.observations,
           deliveryAt: record.deliveryAt ? new Date(record.deliveryAt).getTime() : Date.now(),
           createdAt: record.created ? new Date(record.created).getTime() : Date.now(), 
+          updatedAt: serverUpdated, // Seteamos el tiempo real del servidor
           pocketbaseId: record.id,
           syncStatus: 'synced' as const
         };
@@ -145,6 +141,7 @@ export async function descargarOrdenesIniciales() {
 
       for (const record of records) {
         const ordenLocal = await db.orders.where('pocketbaseId').equals(record.id).first();
+        const serverUpdated = new Date(record.updated).getTime();
         
         const datosOrden = {
           clientName: record.clientName,
@@ -156,24 +153,25 @@ export async function descargarOrdenesIniciales() {
           observations: record.observations,
           deliveryAt: record.deliveryAt ? new Date(record.deliveryAt).getTime() : Date.now(),
           createdAt: record.created ? new Date(record.created).getTime() : Date.now(),
+          updatedAt: serverUpdated,
           pocketbaseId: record.id,
           syncStatus: 'synced' as const
         };
 
         if (!ordenLocal) {
           await db.orders.add(datosOrden as Order);
-        } else if (ordenLocal.status !== record.status && ordenLocal.syncStatus !== 'pending') {
-          await db.orders.update(ordenLocal.id!, { status: record.status });
+        } else if (serverUpdated > ordenLocal.updatedAt) {
+          // Solo actualizamos si lo que viene de la nube es estrictamente más nuevo que lo local
+          await db.orders.update(ordenLocal.id!, datosOrden);
         }
       }
     });
-    console.log("📥 [Sync] Órdenes iniciales descargadas con éxito.");
+    console.log("📥 [Sync] Órdenes iniciales validadas e importadas.");
   } catch (error) {
     console.error("Error al descargar órdenes iniciales:", error);
   }
 }
 
-// 🌐 AUTOMATIZACIÓN DE RETORNO DE RED: Escucha activa en el navegador
 if (typeof window !== 'undefined') {
   window.addEventListener('online', sincronizarPendientesOffline);
 }

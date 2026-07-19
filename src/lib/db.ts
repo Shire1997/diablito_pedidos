@@ -31,6 +31,7 @@ export interface Order {
   status: 'creada' | 'lista' | 'en entrega' | 'entregada' | 'cancelada';
   createdAt: number;
   deliveryAt: number;
+  updatedAt: number;
   pocketbaseId?: string;
   syncStatus: 'pending' | 'synced';
   position?: number;
@@ -79,8 +80,8 @@ this.on('populate', (tx) => {
 });
     // Versión 4: Agregamos la tabla filterProducts
     // 'id' no lleva ++ porque nosotros le asignaremos el texto manualmente (ej: 'papas-fritas')
-    this.version(4).stores({
-      orders: '++id, status, createdAt, deliveryAt, syncStatus, position, pocketbaseId',
+    this.version(5).stores({
+      orders: '++id, status, createdAt, deliveryAt, updatedAt, syncStatus, position, pocketbaseId',
       products: "++id,name,price",
       filterProducts: 'id, name, enabled',
       syncQueue: '++id,orderId, action'
@@ -98,6 +99,10 @@ import { procesarColaSincronizacion } from './sync';
 db.orders.hook('creating', function (primKey, obj, transaction: any) {
   if (transaction.source === 'sync') return;
 
+  obj.updatedAt = Date.now();
+  obj.syncStatus = 'pending';
+  if(!obj.createdAt) obj.createdAt = Date.now();
+
   this.onsuccess = function (actualPrimaryKey) {
     db.syncQueue.add({
       orderId: actualPrimaryKey as number,
@@ -112,6 +117,9 @@ db.orders.hook('creating', function (primKey, obj, transaction: any) {
 // ✅ HOOK UPDATING: Añade la tarea a la fila si el cambio es del usuario
 db.orders.hook('updating', function (mods: any, primKey, obj, transaction: any) {
   if (transaction.source === 'sync') return;
+
+  mods.updatedAt = Date.now();
+  mods.syncStatus = 'pending';
 
   this.onsuccess = function () {
     db.syncQueue.add({
