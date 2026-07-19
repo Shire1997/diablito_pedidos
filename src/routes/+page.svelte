@@ -27,6 +27,10 @@
   // Estados para selección y arrastre con Runes de Svelte 5
   let selectedOrderIds = $state<any[]>([]);
   let draggedIndex = $state<number | null>(null);
+  // 👆 'overIndex' marca sobre qué tarjeta está el dedo/cursor mientras se
+  // arrastra, para resaltarla. Se usa con Pointer Events (ver más abajo),
+  // que sí funcionan igual en mouse (Chromebook) y en touch (Android).
+  let overIndex = $state<number | null>(null);
   
 
 
@@ -352,8 +356,46 @@
   }
 
   // --- MODIFICADO: DRAG & DROP SEGURO (Ahora interactúa directo con los índices visibles de ordenesFiltradas) ---
-  function handleDragStart(index: number) {
+  // ⚠️ FIX CRÍTICO (Android): el drag & drop nativo de HTML5
+  // (draggable="true" + ondragstart/ondragover/ondrop) es un API basado en
+  // eventos de mouse. La mayoría de los WebView de Android (incluido el que
+  // usa Capacitor) NO lo soportan con el dedo: el navegador no reconoce el
+  // gesto como "arrastre" y hace scroll de la pantalla en su lugar — por
+  // eso funcionaba perfecto en la Chromebook (mouse/trackpad) pero no en el
+  // teléfono. Pointer Events sí funcionan igual para mouse, touch y stylus.
+  function iniciarArrastre(e: PointerEvent, index: number) {
+    e.preventDefault();
     draggedIndex = index;
+    overIndex = index;
+
+    const handle = e.currentTarget as HTMLElement;
+    // Capturamos el puntero en el handle: así seguimos recibiendo
+    // pointermove/pointerup aunque el dedo se mueva fuera de sus límites.
+    handle.setPointerCapture(e.pointerId);
+
+    window.addEventListener('pointermove', moverArrastre);
+    window.addEventListener('pointerup', soltarArrastre);
+  }
+
+  function moverArrastre(e: PointerEvent) {
+    if (draggedIndex === null) return;
+    // Buscamos sobre qué tarjeta está el dedo/cursor ahora mismo.
+    const elemento = document.elementFromPoint(e.clientX, e.clientY);
+    const tarjeta = elemento?.closest('[data-order-index]') as HTMLElement | null;
+    if (tarjeta?.dataset.orderIndex !== undefined) {
+      overIndex = Number(tarjeta.dataset.orderIndex);
+    }
+  }
+
+  async function soltarArrastre() {
+    window.removeEventListener('pointermove', moverArrastre);
+    window.removeEventListener('pointerup', soltarArrastre);
+
+    if (draggedIndex !== null && overIndex !== null) {
+      await handleDrop(overIndex);
+    }
+    draggedIndex = null;
+    overIndex = null;
   }
 
   async function handleDrop(targetIndex: number) {
@@ -470,15 +512,17 @@
     {@const timing = getOrderTiming(order.deliveryAt)}
 
     <div 
-      draggable="true"
-      ondragstart={() => handleDragStart(index)}
-      ondragover={(e) => e.preventDefault()} 
-      ondrop={() => handleDrop(index)}
-      class="tarjeta-comanda estado-{order.status} {timing.cssClass}"
-      style="cursor: grab; border-left: 5px solid; transition: all 0.2s;"
+      data-order-index={index}
+      class="tarjeta-comanda estado-{order.status} {timing.cssClass} {draggedIndex === index ? 'arrastrando' : ''} {overIndex === index && draggedIndex !== null && draggedIndex !== index ? 'objetivo-arrastre' : ''}"
+      style="border-left: 5px solid; transition: all 0.2s;"
     >
       <div class="comanda-header">
         <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <span
+            class="handle-arrastre"
+            onpointerdown={(e) => iniciarArrastre(e, index)}
+            title="Arrastra para reordenar"
+          >⠿</span>
           <input 
             type="checkbox" 
             checked={selectedOrderIds.includes(order.id)} 
@@ -734,7 +778,37 @@
   .tarjeta-comanda:active {
     transform: scale(0.98);
     box-shadow: 0 4px 10px rgba(0,0,0,0.15);
-    cursor: grabbing !important;
+  }
+
+  /* 🖐️ Handle de agarre para arrastrar (Pointer Events).
+     touch-action: none es CLAVE: le dice al navegador/WebView que no debe
+     interpretar el gesto como scroll de la página mientras el dedo está
+     sobre este elemento — sin esto, Android sigue haciendo scroll aunque
+     el resto del código de arrastre esté bien. */
+  .handle-arrastre {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    padding: 0 0.3rem;
+    font-size: 1.2rem;
+    color: #9ca3af;
+    line-height: 1;
+  }
+  .handle-arrastre:active {
+    cursor: grabbing;
+  }
+
+  /* Tarjeta que se está arrastrando actualmente */
+  .tarjeta-comanda.arrastrando {
+    opacity: 0.5;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.2);
+  }
+
+  /* Tarjeta sobre la que está el dedo/cursor mientras se arrastra otra */
+  .tarjeta-comanda.objetivo-arrastre {
+    outline: 2px dashed #ff5722;
+    outline-offset: 2px;
   }
 
   /* Colores por defecto según el estado base de Dexie */
