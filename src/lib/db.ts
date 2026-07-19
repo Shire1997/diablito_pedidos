@@ -31,6 +31,15 @@ export interface Order {
   pocketbaseId?: string;
   syncStatus: 'pending' | 'synced';
   position?: number;
+  // 💰 PaymentModal.svelte ya escribe estos campos en Dexie al cerrar una
+  // cuenta, y en la nube (PocketBase) SÍ existen como columnas propias
+  // ("paymentMethod", "cashReceived", "cashChange"). Antes no estaban
+  // tipados aquí ni se incluían en el payload de sync.ts, así que la
+  // información de pago se perdía al sincronizar.
+  paymentMethod?: 'efectivo' | 'transferencia' | null;
+  paymentStatus?: string;
+  cashReceived?: number | null;
+  cashChange?: number | null;
 }
 
 export interface SyncTask {
@@ -112,6 +121,18 @@ db.orders.hook('creating', function (primKey, obj, transaction: any) {
 // ✅ HOOK UPDATING
 db.orders.hook('updating', function (mods: any, primKey, obj, transaction: any) {
   if (transaction.source === 'sync') return;
+
+  // ⚠️ FIX: 'position' es un campo puramente local (orden visual del drag&drop)
+  // que ni siquiera existe en el esquema de PocketBase. Antes, cada vez que se
+  // arrastraba una comanda, este hook igual la marcaba 'pending' y la mandaba
+  // completa a la nube. Eso disparaba un evento realtime hacia el resto de
+  // dispositivos con el 'updatedAt' más nuevo, pisando cualquier cambio de
+  // 'status' que otro dispositivo tuviera pendiente de subir en ese momento.
+  const camposModificados = Object.keys(mods);
+  const esSoloReordenamientoLocal = camposModificados.length > 0 &&
+    camposModificados.every((campo) => campo === 'position');
+
+  if (esSoloReordenamientoLocal) return;
 
   mods.updatedAt = Date.now();
   mods.syncStatus = 'pending';

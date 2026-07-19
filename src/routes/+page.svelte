@@ -99,7 +99,7 @@
     // Definimos una consulta a la BD
     const sub = liveQuery(() =>
       db.orders
-      .where('status').equals('creada')
+      .where('status').anyOf(['creada', 'lista', 'en entrega'])
       .toArray()).subscribe({
         next: (result: Order[]) =>{
           ordenesPendientes = result;
@@ -561,6 +561,11 @@
     onClose={() => { mostrarFormulario = false; ordenEditando = null; }} 
   />
 {/if}
+
+<PaymentModal 
+  orden={ordenParaCobrar} 
+  onclose={() => { ordenParaCobrar = null; }} 
+/>
 
 <main>
   <slot /></main>

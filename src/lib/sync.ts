@@ -32,17 +32,28 @@ export async function procesarColaSincronizacion() {
     // guarda el campo numérico como 0 en silencio. Cualquier otro
     // dispositivo que luego descargaba esa orden recibía deliveryAt=0 y
     // heredaba una hora de entrega falsa. Ahora se manda el epoch tal cual.
+    // ⚠️ FIX CRÍTICO: la colección 'orders' en la nube (PocketBase) NO tiene
+    // un campo llamado "location" — el campo real se llama "ubication".
+    // Mandar "location" no daba error (PocketBase ignora en silencio los
+    // campos que no existen en el schema), pero la dirección JAMÁS se
+    // guardaba en el servidor. Igual, "paymentMethod", "cashReceived" y
+    // "cashChange" sí existen como columnas en la nube pero antes no se
+    // incluían aquí, así que la info de pago (registrada en PaymentModal)
+    // nunca llegaba a sincronizarse.
     const datosParaNube = {
       clientName: order.clientName,
       contact: order.contact,
-      location: order.location,
+      ubication: order.location,
       items: order.items,
       totalCost: order.totalCost,
       status: order.status,
       observations: order.observations,
       deliveryAt: order.deliveryAt ?? null,
       createdAt: order.createdAt ?? Date.now(),
-      position: order.position ?? 0
+      position: order.position ?? 0,
+      paymentMethod: order.paymentMethod ?? null,
+      cashReceived: order.cashReceived ?? null,
+      cashChange: order.cashChange ?? null
     };
 
     let record;
@@ -119,7 +130,9 @@ export function iniciarEscuchaTiempoReal() {
         const datosOrden = {
           clientName: record.clientName,
           contact: record.contact || record.phone || '', 
-          location: record.location,
+          // La nube guarda la dirección como "ubication", localmente se
+          // sigue usando "location" para no tener que tocar toda la UI.
+          location: record.ubication || record.location || '',
           items: record.items, 
           totalCost: record.totalCost,
           status: record.status,
@@ -132,6 +145,9 @@ export function iniciarEscuchaTiempoReal() {
           deliveryAt: record.deliveryAt || Date.now(),
           createdAt: record.createdAt || (record.created ? new Date(record.created).getTime() : Date.now()),
           position: record.position ?? 0,
+          paymentMethod: record.paymentMethod ?? null,
+          cashReceived: record.cashReceived ?? null,
+          cashChange: record.cashChange ?? null,
           updatedAt: serverUpdated,
           pocketbaseId: record.id,
           syncStatus: 'synced' as const
@@ -169,7 +185,7 @@ export async function descargarOrdenesIniciales() {
         const datosOrden = {
           clientName: record.clientName,
           contact: record.contact || record.phone || '',
-          location: record.location,
+          location: record.ubication || record.location || '',
           items: record.items,
           totalCost: record.totalCost,
           status: record.status,
@@ -177,6 +193,9 @@ export async function descargarOrdenesIniciales() {
           deliveryAt: record.deliveryAt || Date.now(),
           createdAt: record.createdAt || (record.created ? new Date(record.created).getTime() : Date.now()),
           position: record.position ?? 0,
+          paymentMethod: record.paymentMethod ?? null,
+          cashReceived: record.cashReceived ?? null,
+          cashChange: record.cashChange ?? null,
           updatedAt: serverUpdated,
           pocketbaseId: record.id,
           syncStatus: 'synced' as const

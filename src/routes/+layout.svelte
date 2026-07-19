@@ -9,8 +9,15 @@
     await sincronizarPendientesOffline();
     await descargarOrdenesIniciales();
 
+    // ⚠️ FIX: Antes había un segundo onMount que volvía a llamar
+    // iniciarEscuchaTiempoReal(). Esto creaba DOS suscripciones simultáneas
+    // al canal 'orders' de PocketBase. Cada evento del servidor se procesaba
+    // dos veces en paralelo y, al no haber terminado de escribir la primera
+    // orden en Dexie, la segunda llamada no la encontraba y la volvía a
+    // insertar -> órdenes duplicadas en el dispositivo.
     iniciarEscuchaTiempoReal();
   });
+
 </script>
 
 <div class="app-container">

@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 migrate((db) => {
   const dao = new Dao(db)
-  const collection = dao.findCollectionByNameOrId("p54hv1augbpsom8")
+  const collection = dao.findCollectionByNameOrId("orders")
 
   // La app no tiene autenticación de usuarios: todos los dispositivos operan
   // como clientes anónimos. Antes solo "createRule" era público, por lo que
@@ -15,7 +15,7 @@ migrate((db) => {
   return dao.saveCollection(collection)
 }, (db) => {
   const dao = new Dao(db)
-  const collection = dao.findCollectionByNameOrId("p54hv1augbpsom8")
+  const collection = dao.findCollectionByNameOrId("orders")
 
   collection.listRule = null
   collection.viewRule = null
