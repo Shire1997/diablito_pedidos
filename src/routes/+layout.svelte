@@ -11,11 +11,6 @@
 
     iniciarEscuchaTiempoReal();
   });
-
-onMount(() => {
-  iniciarEscuchaTiempoReal();
-});
-
 </script>
 
 <div class="app-container">

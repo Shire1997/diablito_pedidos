@@ -94,6 +94,17 @@ export function iniciarEscuchaTiempoReal() {
       const ordenLocal = await db.orders.where('pocketbaseId').equals(record.id).first();
 
       if (e.action === 'create' || e.action === 'update') {
+        // ⚠️ FIX: si la orden local tiene cambios pendientes de subir
+        // (syncStatus 'pending'), NUNCA la pisamos con lo que llega del
+        // servidor todavía, sin importar el timestamp. 'updatedAt' local se
+        // genera con Date.now() del dispositivo y 'serverUpdated' con el
+        // reloj del servidor; si hay el más mínimo desfase de reloj entre
+        // dispositivos, el simple "serverUpdated <= updatedAt" puede fallar
+        // y perder una edición local que todavía no llegó a la nube.
+        if (ordenLocal && ordenLocal.syncStatus === 'pending') {
+          return;
+        }
+
         if (ordenLocal && serverUpdated <= ordenLocal.updatedAt) {
           return;
         }
@@ -159,7 +170,7 @@ export async function descargarOrdenesIniciales() {
 
         if (!ordenLocal) {
           await db.orders.add(datosOrden as Order);
-        } else if (serverUpdated > ordenLocal.updatedAt) {
+        } else if (ordenLocal.syncStatus !== 'pending' && serverUpdated > ordenLocal.updatedAt) {
           await db.orders.update(ordenLocal.id!, datosOrden);
         }
       }
