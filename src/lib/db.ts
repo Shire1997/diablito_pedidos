@@ -1,5 +1,4 @@
 import Dexie, { type Table } from 'dexie';
-import {syncOrder} from './sync';
 
 import PocketBase from 'pocketbase';
 
@@ -37,6 +36,14 @@ export interface Order {
   position?: number;
 }
 
+//Nueva interfaz para las tareas de la cola
+export interface SyncTask{
+  id?: number;
+  orderId: number;
+  action: 'create' | 'update';
+  timestamp: number;
+}
+
 // Declaramos la interfaz para los productos del menú
 export interface FilterProduct {
   id: string;
@@ -49,9 +56,10 @@ export class DiablitoDB extends Dexie {
   orders!: Table<Order, number>;
   products!: Table<Product>;
   filterProducts!: Table<FilterProduct, string>; // <--- Declaramos la nueva tabla
+  syncQueue!: Table<SyncTask>;
 
   constructor() {
-    super('DiablitoDB_v2');
+    super('DiablitoPedidosDB');
 
 
 this.on('populate', (tx) => {
@@ -69,33 +77,49 @@ this.on('populate', (tx) => {
     { id: 'sandwich-PB&J', name: 'PB&J', price: 80, enabled: true }
   ]);
 });
-    // Versión 3: Agregamos la tabla filterProducts
+    // Versión 4: Agregamos la tabla filterProducts
     // 'id' no lleva ++ porque nosotros le asignaremos el texto manualmente (ej: 'papas-fritas')
-    this.version(3).stores({
+    this.version(4).stores({
       orders: '++id, status, createdAt, deliveryAt, syncStatus, position, pocketbaseId',
-      filterProducts: 'id, name, enabled'
+      products: "++id,name,price",
+      filterProducts: 'id, name, enabled',
+      syncQueue: '++id,orderId, action'
     });
   }
 }
 
 export const db = new DiablitoDB();
 
+import { procesarColaSincronizacion } from './sync';
+
 // db.ts - Reemplaza la sección de hooks al final
 
-// ✅ HOOK CREATING: Ignora si el origen es la sincronización
+// ✅ HOOK CREATING: Añade la tarea a la fila si el cambio es del usuario
 db.orders.hook('creating', function (primKey, obj, transaction: any) {
   if (transaction.source === 'sync') return;
 
   this.onsuccess = function (actualPrimaryKey) {
-    syncOrder(actualPrimaryKey);
+    db.syncQueue.add({
+      orderId: actualPrimaryKey as number,
+      action: 'create',
+      timestamp: Date.now()
+    }).then(() => {
+      procesarColaSincronizacion();
+    });
   };
 });
 
-// ✅ HOOK UPDATING: Ignora si el origen es la sincronización
-db.orders.hook('updating', function(mods: any, primKey, obj, transaction: any) {
+// ✅ HOOK UPDATING: Añade la tarea a la fila si el cambio es del usuario
+db.orders.hook('updating', function (mods: any, primKey, obj, transaction: any) {
   if (transaction.source === 'sync') return;
 
-  this.onsuccess = function() {
-    syncOrder(primKey);
+  this.onsuccess = function () {
+    db.syncQueue.add({
+      orderId: primKey as number,
+      action: 'update',
+      timestamp: Date.now()
+    }).then(() => {
+      procesarColaSincronizacion();
+    });
   };
 });
