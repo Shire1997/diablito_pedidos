@@ -26,6 +26,12 @@ export async function procesarColaSincronizacion() {
       return;
     }
 
+    // ⚠️ FIX CRÍTICO: 'deliveryAt' y 'createdAt' son campos tipo "number"
+    // (epoch en ms) en PocketBase, NO texto. Antes se mandaban como
+    // .toISOString() (string) — PocketBase no devuelve error con eso, pero
+    // guarda el campo numérico como 0 en silencio. Cualquier otro
+    // dispositivo que luego descargaba esa orden recibía deliveryAt=0 y
+    // heredaba una hora de entrega falsa. Ahora se manda el epoch tal cual.
     const datosParaNube = {
       clientName: order.clientName,
       contact: order.contact,
@@ -34,8 +40,9 @@ export async function procesarColaSincronizacion() {
       totalCost: order.totalCost,
       status: order.status,
       observations: order.observations,
-      deliveryAt: order.deliveryAt ? new Date(order.deliveryAt).toISOString() : null,
-      createdAt: order.createdAt ? new Date(order.createdAt).toISOString() : new Date().toISOString()
+      deliveryAt: order.deliveryAt ?? null,
+      createdAt: order.createdAt ?? Date.now(),
+      position: order.position ?? 0
     };
 
     let record;
@@ -117,8 +124,14 @@ export function iniciarEscuchaTiempoReal() {
           totalCost: record.totalCost,
           status: record.status,
           observations: record.observations,
-          deliveryAt: record.deliveryAt ? new Date(record.deliveryAt).getTime() : Date.now(),
-          createdAt: record.created ? new Date(record.created).getTime() : Date.now(), 
+          // 'deliveryAt' y 'createdAt' ya viajan como number (epoch ms) desde
+          // que se agregaron/corrigieron en el schema de PocketBase.
+          // Se conserva el fallback a 'record.created' (campo de sistema)
+          // solo para compatibilidad con órdenes viejas creadas antes de
+          // que existiera el campo 'createdAt' propio.
+          deliveryAt: record.deliveryAt || Date.now(),
+          createdAt: record.createdAt || (record.created ? new Date(record.created).getTime() : Date.now()),
+          position: record.position ?? 0,
           updatedAt: serverUpdated,
           pocketbaseId: record.id,
           syncStatus: 'synced' as const
@@ -161,8 +174,9 @@ export async function descargarOrdenesIniciales() {
           totalCost: record.totalCost,
           status: record.status,
           observations: record.observations,
-          deliveryAt: record.deliveryAt ? new Date(record.deliveryAt).getTime() : Date.now(),
-          createdAt: record.created ? new Date(record.created).getTime() : Date.now(),
+          deliveryAt: record.deliveryAt || Date.now(),
+          createdAt: record.createdAt || (record.created ? new Date(record.created).getTime() : Date.now()),
+          position: record.position ?? 0,
           updatedAt: serverUpdated,
           pocketbaseId: record.id,
           syncStatus: 'synced' as const
