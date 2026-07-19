@@ -1,7 +1,7 @@
 <script lang="ts">
   
   import PaymentModal from '$lib/components/PaymentModal.svelte';
-  import { filteredOrders, orderBy, selectedProductFilter, menuProducts } from '$lib/ordersStore';
+  import { orderBy, selectedProductFilter, menuProducts } from '$lib/ordersStore';
   import VistaChef from '$lib/components/VistaChef.svelte';
   import { db, type Order } from '$lib/db';
   import OrderForm from '$lib/components/OrderForm.svelte';
@@ -391,6 +391,7 @@
       console.error("Error al guardar el nuevo orden en Dexie:", err);
     }
   }
+
 </script>
 
 <div class="modo-switcher" style="padding: 1rem; background: #eee;">
