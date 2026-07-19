@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      Permite tráfico HTTP (cleartext) SOLO hacia la IP de tu servidor
+      (Tailscale). Es más seguro que usesCleartextTraffic="true" a secas,
+      que abriría cleartext para CUALQUIER dominio.
+      Si cambias la IP/dominio del servidor, actualízala también aquí.
+    -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">100.111.252.75</domain>
+    </domain-config>
+</network-security-config>
