@@ -15,7 +15,11 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'com.diablitoburger.app',
   appName: 'diablito-pedidos',
-  webDir: 'build'
+  webDir: 'build',
+  server: {
+    // 🚨 CRUCIAL: Permite que la app envíe y reciba datos de esta IP por HTTP
+    allowNavigation: ['100.111.252.75:8090', '100.111.252.75']
+  }
 };
 
 export default config;
