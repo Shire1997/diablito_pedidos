@@ -126,6 +126,7 @@ async function eliminarProductoDelMenu(id: number) {
         status: 'creada',
         createdAt: Date.now(),
         deliveryAt: deliveryAtMs,
+        updatedAt: Date.now(),
         syncStatus: 'pending',
         position: 0
       });

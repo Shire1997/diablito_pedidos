@@ -56,11 +56,40 @@ export interface FilterProduct {
   price: number;
 }
 
+// 💸 Nuevo "departamento" de administración: gastos, tareas e inventario.
+// Por ahora viven solo localmente en Dexie (no se sincronizan a la nube).
+export interface Expense {
+  id?: number;
+  description: string;
+  amount: number;
+  category: string;
+  createdAt: number; // epoch ms — fecha del gasto
+}
+
+export interface TaskItem {
+  id?: number;
+  text: string;
+  done: boolean;
+  createdAt: number;
+}
+
+export interface InventoryItem {
+  id?: number;
+  name: string;
+  stock: number;
+  unit: string; // ej. 'kg', 'pza', 'lt'
+  minStock: number; // umbral para avisar "stock bajo"
+  updatedAt: number;
+}
+
 export class DiablitoDB extends Dexie {
   orders!: Table<Order, number>;
   products!: Table<Product>;
   filterProducts!: Table<FilterProduct, string>;
   syncQueue!: Table<SyncTask>;
+  expenses!: Table<Expense, number>;
+  tasks!: Table<TaskItem, number>;
+  inventoryItems!: Table<InventoryItem, number>;
 
   constructor() {
     super('DiablitoPedidosDB');
@@ -86,6 +115,19 @@ export class DiablitoDB extends Dexie {
       products: '++id, name, price',
       filterProducts: 'id, name, enabled',
       syncQueue: '++id, orderId, action'
+    });
+
+    // 📊 v6: tablas nuevas para el panel de Estadísticas y el de Gestión
+    // (gastos, tareas, inventario). No se tocan las tablas existentes, así
+    // que esta migración es aditiva y no requiere upgrade() especial.
+    this.version(6).stores({
+      orders: '++id, status, createdAt, deliveryAt, updatedAt, syncStatus, position, pocketbaseId',
+      products: '++id, name, price',
+      filterProducts: 'id, name, enabled',
+      syncQueue: '++id, orderId, action',
+      expenses: '++id, createdAt, category',
+      tasks: '++id, done, createdAt',
+      inventoryItems: '++id, name'
     });
   }
 }

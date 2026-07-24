@@ -175,6 +175,11 @@
     const productosMenu = $menuProducts;
     const modoVista = viewMode;
     const poolOrdenes = ordenesPendientes;
+    // ⚠️ FIX: 'campoOrden' faltaba aquí. Sin leerlo dentro del $derived.by,
+    // Svelte nunca detectaba que $orderBy había cambiado al hacer clic en
+    // el botón "Ordenar por: Hora de Entrega/Creación", así que la lista
+    // jamás se volvía a calcular ni a reordenar.
+    const campoOrden = $orderBy;
 
     // Desglosamos la fecha de hoy local para comparar limpiamente año, mes y día
     const ahora = new Date();
@@ -224,7 +229,13 @@
 
         return true; // Pasa ambas pruebas con éxito
       })
-      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)); // Mantiene el orden del Drag & Drop
+      .sort((a, b) => {
+        // Orden principal: el campo elegido con el botón (hora de creación
+        // o de entrega). Si son iguales (raro, pero posible), se usa
+        // 'position' (el orden manual del drag & drop) como desempate.
+        const diferencia = (a[campoOrden] ?? 0) - (b[campoOrden] ?? 0);
+        return diferencia !== 0 ? diferencia : (a.position ?? 0) - (b.position ?? 0);
+      });
   });
 
   function abrirCrear() {
@@ -453,7 +464,15 @@
     <div style="display: flex; gap: 1rem; align-items: center;">
       {#if selectedOrderIds.length > 0}
         <button onclick={() => {
-          const seleccionadas = ordenesPendientes.filter(o => selectedOrderIds.includes(o.id));
+          // ⚠️ FIX: antes se hacía "ordenesPendientes.filter(...)", lo cual
+          // preserva el orden en que las órdenes viven en la base de datos,
+          // NO el orden en que las fuiste marcando. 'selectedOrderIds' ya
+          // guarda el orden exacto de selección (se va agregando al final
+          // cada vez que marcas una casilla), así que ahora se recorre ESE
+          // arreglo y se busca cada orden correspondiente, en ese orden.
+          const seleccionadas = selectedOrderIds
+            .map(id => ordenesPendientes.find(o => o.id === id))
+            .filter((o): o is Order => o !== undefined);
           copiarComandasAlPortapapeles(seleccionadas);
         }} 
         disabled={selectedOrderIds.length === 0}
