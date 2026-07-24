@@ -1,7 +1,7 @@
 {
 	"name": "diablito-pedidos",
 	"private": true,
-	"version": "2.2.0",
+	"version": "2.5.0",
 	"type": "module",
 	"node": ">=22.12.0",
 	"scripts": {
