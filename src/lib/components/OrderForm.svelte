@@ -263,9 +263,15 @@ async function eliminarProductoDelMenu(id: number) {
     padding: 1.5rem; 
     border-radius: 1rem 1rem 0 0; 
     box-shadow: 0 -4px 10px rgba(0,0,0,0.1); 
-    max-height: 90vh; 
+    max-height: 85vh; 
     overflow-y: auto; 
     box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .form-group {
+    flex-shrink: 0;
   }
   
   .form-group input { 
@@ -275,6 +281,7 @@ async function eliminarProductoDelMenu(id: number) {
     border: 1px solid #ccc; 
     border-radius: 0.5rem; 
     box-sizing: border-box; 
+    font-size: 1rem;
   }
 
   .form-group input:disabled {
@@ -289,6 +296,8 @@ async function eliminarProductoDelMenu(id: number) {
     gap: 0.5rem; 
     margin: 1rem 0; 
     overflow-x: auto; 
+    flex-shrink: 0;
+    padding-bottom: 0.5rem;
   }
   
   .productos-rapidos button { 
@@ -298,6 +307,8 @@ async function eliminarProductoDelMenu(id: number) {
     border-radius: 0.5rem; 
     font-weight: bold; 
     flex-shrink: 0; 
+    white-space: nowrap;
+    font-size: 0.9rem;
   }
   
   .carrito-resumen { 
@@ -305,14 +316,17 @@ async function eliminarProductoDelMenu(id: number) {
     padding: 1rem; 
     border-radius: 0.5rem; 
     margin-bottom: 1rem; 
-    max-height: 250px; 
+    max-height: 200px; 
     overflow-y: auto; 
+    flex-shrink: 1;
+    min-height: 0;
   }
   
   .acciones { 
     display: flex; 
     justify-content: space-between; 
     gap: 1rem; 
+    flex-shrink: 0;
   }
   
   .acciones button { 
@@ -355,6 +369,7 @@ async function eliminarProductoDelMenu(id: number) {
   .item-name { 
     flex: 1; 
     font-weight: 500; 
+    word-break: break-word;
   }
   
   .item-controls { 
@@ -362,6 +377,7 @@ async function eliminarProductoDelMenu(id: number) {
     align-items: center; 
     gap: 0.5rem; 
     margin: 0 1rem; 
+    flex-shrink: 0;
   }
   
   .btn-qty { 
@@ -375,6 +391,7 @@ async function eliminarProductoDelMenu(id: number) {
     display: flex; 
     justify-content: center; 
     align-items: center; 
+    flex-shrink: 0;
   }
   
   .btn-qty:hover { 
@@ -392,6 +409,7 @@ async function eliminarProductoDelMenu(id: number) {
     text-align: right; 
     color: #047857; 
     font-weight: bold; 
+    flex-shrink: 0;
   }
   
   .gran-total { 
@@ -401,5 +419,23 @@ async function eliminarProductoDelMenu(id: number) {
     padding-top: 0.5rem; 
     border-top: 2px dashed #ccc; 
     font-size: 1.2rem; 
+  }
+  
+  /* Responsive adjustments for smaller screens */
+  @media (max-width: 480px) {
+    .modal-content {
+      max-height: 90vh;
+      padding: 1rem;
+    }
+    
+    .productos-rapidos button {
+      padding: 0.6rem;
+      font-size: 0.85rem;
+    }
+    
+    .acciones button {
+      padding: 0.8rem;
+      font-size: 0.95rem;
+    }
   }
 </style>
