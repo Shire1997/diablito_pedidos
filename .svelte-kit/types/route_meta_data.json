@@ -1,0 +1,12 @@
+{
+	"/": [
+		"src/routes/+layout.ts",
+		"src/routes/+layout.ts"
+	],
+	"/calendario": [
+		"src/routes/+layout.ts"
+	],
+	"/productos": [
+		"src/routes/+layout.ts"
+	]
+}

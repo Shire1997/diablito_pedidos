@@ -1,1 +1,14 @@
 (src/lib/components/OrderForm.svelte)
+```
+# Build artifacts
+build/
+# Dependencies
+node_modules/
+# Logs and temp files
+*.log
+*.tmp
+# Environment
+.env
+.env.local
+.env.*
+```
