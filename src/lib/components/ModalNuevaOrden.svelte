@@ -1,8 +1,29 @@
+<script context="module" lang="ts">
+  // 1. Las interfaces se exportan aquí para no romper la compilación de Svelte
+  export interface ComandaItem {
+    id: string | number;
+    nombre: string;
+    precio: number;
+    cantidad: number;
+  }
+
+  export interface NuevaComandaData {
+    id?: string | number;
+    clienteNombre: string;
+    ubicacion: string;
+    contacto: string;
+    observaciones: string;
+    fechaEntrega: string;
+    items: ComandaItem[];
+    total: number;
+    createdAt: string;
+  }
+</script>
+
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
-  import type { ComandaItem, NuevaComandaData } from '$lib/types';
 
-  // Prop para visibilidad del modal
+  // 2. Propiedad recibida desde el padre
   export let isOpen: boolean = false;
 
   const dispatch = createEventDispatcher<{
@@ -10,19 +31,20 @@
     save: NuevaComandaData;
   }>();
 
-  // Campos del formulario
+  // Variables de formulario
   let clienteNombre: string = '';
   let ubicacion: string = '';
   let contacto: string = '';
   let observaciones: string = '';
   let fechaEntrega: string = new Date().toISOString().slice(0, 16);
 
-  // Lista de items en la comanda
+  // Lista de items del resumen
   let items: ComandaItem[] = [];
 
-  // Total reactivo
+  // Cálculo del total reactivo
   $: total = items.reduce((acc, item) => acc + item.precio * item.cantidad, 0);
 
+  // Opciones rápidas
   const presets = [
     { nombre: 'Carne extra', precio: 35 },
     { nombre: 'Choripan', precio: 65 },
@@ -68,7 +90,7 @@
 
   function enviarACocina() {
     if (items.length === 0) {
-      alert('Debes agregar al menos un producto al resumen de la comanda.');
+      alert('Debes agregar al menos un producto a la comanda.');
       return;
     }
 
@@ -90,80 +112,86 @@
 </script>
 
 {#if isOpen}
+  <!-- Fondo Oscuro Oscurecido -->
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-xs"
     on:click|self={cerrarModal}
     on:keydown={(e) => e.key === 'Escape' && cerrarModal()}
     tabindex="-1"
     role="dialog"
     aria-modal="true"
   >
-    <div class="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-3xl bg-white shadow-2xl overflow-hidden border border-gray-100">
+    <!-- CAJA DEL MODAL: Altura máxima de 85vh y disposición en columna -->
+    <div class="relative flex max-h-[85vh] w-full max-w-lg flex-col rounded-3xl bg-white shadow-2xl overflow-hidden">
 
-      <!-- Header -->
-      <header class="shrink-0 px-6 pt-6 pb-2 bg-white">
-        <h2 class="text-2xl font-extrabold text-gray-900">Nueva Comanda</h2>
-      </header>
+      <!-- A. ENCABEZADO FIJO (shrink-0 asegura que nunca se aplaste) -->
+      <div class="shrink-0 border-b border-gray-100 px-6 py-4 bg-white">
+        <h2 class="text-xl font-extrabold text-gray-900">Nueva Comanda</h2>
+      </div>
 
-      <!-- Scrollable Body -->
-      <div class="flex-1 overflow-y-auto min-h-0 px-6 py-3 space-y-4 overscroll-contain">
+      <!-- B. CUERPO CON SCROLL AUTOMÁTICO (flex-1 + overflow-y-auto) -->
+      <div class="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+        
+        <!-- Formulario -->
         <div class="space-y-3">
           <input
             type="text"
             placeholder="Nombre del Cliente"
             bind:value={clienteNombre}
-            class="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm text-gray-800 focus:border-amber-500 focus:outline-none"
+            class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-800 focus:border-red-500 focus:outline-none"
           />
           <input
             type="text"
             placeholder="Ubicación"
             bind:value={ubicacion}
-            class="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm text-gray-800 focus:border-amber-500 focus:outline-none"
+            class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-800 focus:border-red-500 focus:outline-none"
           />
           <input
             type="text"
             placeholder="Contacto"
             bind:value={contacto}
-            class="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm text-gray-800 focus:border-amber-500 focus:outline-none"
+            class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-800 focus:border-red-500 focus:outline-none"
           />
           <input
             type="text"
             placeholder="Observaciones"
             bind:value={observaciones}
-            class="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm text-gray-800 focus:border-amber-500 focus:outline-none"
+            class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-800 focus:border-red-500 focus:outline-none"
           />
         </div>
 
+        <!-- Fecha y hora -->
         <div>
-          <label for="fechaEntrega" class="block text-xs font-semibold text-gray-700 mb-1">
+          <label for="fechaEntrega" class="block text-xs font-semibold text-gray-600 mb-1">
             Fecha y hora de entrega:
           </label>
           <input
             id="fechaEntrega"
             type="datetime-local"
             bind:value={fechaEntrega}
-            class="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm text-gray-800 focus:border-amber-500 focus:outline-none"
+            class="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm text-gray-800 focus:border-red-500 focus:outline-none"
           />
         </div>
 
+        <!-- Botones Rápidos -->
         <div class="flex flex-wrap gap-2 pt-1">
           {#each presets as preset}
             <button
               type="button"
               on:click={() => agregarPreset(preset)}
-              class="rounded-xl bg-amber-200/80 hover:bg-amber-300 text-amber-950 px-3.5 py-2 text-xs font-bold transition-colors"
+              class="rounded-xl bg-amber-200/90 hover:bg-amber-300 text-amber-950 px-3 py-1.5 text-xs font-bold transition-colors"
             >
               + {preset.nombre}
             </button>
           {/each}
         </div>
 
-        <!-- Resumen -->
-        <div class="rounded-2xl bg-gray-100/90 p-4 space-y-3 mt-2">
+        <!-- Tarjeta de Resumen y Total -->
+        <div class="rounded-2xl bg-gray-100 p-4 space-y-3">
           <p class="font-bold text-gray-900 text-sm">Resumen:</p>
 
           {#if items.length === 0}
-            <p class="text-xs text-gray-400 italic">No hay productos agregados.</p>
+            <p class="text-xs text-gray-400 italic">No hay productos agregados a la comanda.</p>
           {:else}
             <div class="space-y-2">
               {#each items as item, i (item.id)}
@@ -185,32 +213,30 @@
                       >+</button>
                     </div>
 
-                    <span class="font-bold min-w-[55px] text-right">${(item.precio * item.cantidad).toFixed(2)}</span>
+                    <span class="font-bold min-w-[50px] text-right">${(item.precio * item.cantidad).toFixed(2)}</span>
 
                     <button
                       type="button"
                       on:click={() => eliminarItem(i)}
                       class="text-red-500 hover:text-red-700 text-xs font-bold p-1"
-                    >
-                      ✕
-                    </button>
+                    >✕</button>
                   </div>
                 </div>
               {/each}
             </div>
           {/if}
 
+          <!-- Desglose del Total -->
           <div class="border-t border-dashed border-gray-300 pt-3 flex justify-between items-center">
             <span class="font-bold text-gray-900 text-sm">Total:</span>
             <span class="text-xl font-black text-gray-900">${total.toFixed(2)}</span>
           </div>
         </div>
 
-        <div class="h-2"></div>
       </div>
 
-      <!-- Footer -->
-      <footer class="shrink-0 p-4 bg-white border-t border-gray-100 flex gap-3">
+      <!-- C. PIE DE PÁGINA FIJO (shrink-0 evita que quede sobrepuesto sobre el resumen) -->
+      <div class="shrink-0 border-t border-gray-100 p-4 bg-white flex gap-3">
         <button
           type="button"
           on:click={cerrarModal}
@@ -222,11 +248,11 @@
         <button
           type="button"
           on:click={enviarACocina}
-          class="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-2xl font-bold transition-colors text-sm shadow-lg shadow-red-600/30"
+          class="flex-1 py-3 bg-red-600 hover:bg-red-700 text-white rounded-2xl font-bold transition-colors text-sm shadow-md"
         >
           Enviar a Cocina
         </button>
-      </footer>
+      </div>
 
     </div>
   </div>
