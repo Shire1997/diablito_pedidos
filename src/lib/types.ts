@@ -1,15 +1,17 @@
 export interface ComandaItem {
-  id: number;
+  id: string | number;
   nombre: string;
   precio: number;
   cantidad: number;
 }
 
-export interface NuevaOrden {
-  id?: number | string;
+export interface NuevaComandaData {
+  id?: string | number;
   clienteNombre: string;
-  clienteDireccion: string;
-  notas: string;
+  ubicacion: string;
+  contacto: string;
+  observaciones: string;
+  fechaEntrega: string;
   items: ComandaItem[];
   total: number;
   createdAt: string;
