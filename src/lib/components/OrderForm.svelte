@@ -245,11 +245,7 @@ async function eliminarProductoDelMenu(id: number) {
   }
   
   .modal-backdrop { 
-    /* position: fixed (no absolute): este modal se renderiza desde
-       +layout.svelte, fuera del carrusel de paneles con `transform`, así
-       que puede cubrir la ventana real del navegador sin importar el
-       scroll de la página. */
-    position: fixed; 
+    position: absolute; 
     top: 0; 
     left: 0; 
     right: 0; 
@@ -258,7 +254,7 @@ async function eliminarProductoDelMenu(id: number) {
     display: flex; 
     justify-content: center; 
     align-items: center; 
-    z-index: 200; 
+    z-index: 100; 
     padding: 1rem;
     box-sizing: border-box;
   }
