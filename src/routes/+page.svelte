@@ -535,6 +535,8 @@
         <div style="display: flex; gap: 0.5rem; align-items: center;">
           <span
             class="handle-arrastre"
+            role="button"
+  tabindex="0"
             onpointerdown={(e) => iniciarArrastre(e, index)}
             title="Arrastra para reordenar"
           >⠿</span>

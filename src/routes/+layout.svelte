@@ -117,6 +117,8 @@
 
 <div
   class="carrusel-contenedor"
+  role="region"
+  aria-label="Navegación del carrusel"
   onpointerdown={onPointerDownCarrusel}
   onpointermove={onPointerMoveCarrusel}
   onpointerup={onPointerUpCarrusel}

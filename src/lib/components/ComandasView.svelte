@@ -1,61 +1,52 @@
 <script lang="ts">
   import ModalNuevaOrden from '$lib/components/ModalNuevaOrden.svelte';
-  import type { NuevaComandaData } from '$lib/types';
+  import type { NuevaComandaData } from '$lib/components/ModalNuevaOrden.svelte';
 
-  let showModal: boolean = false;
+  let showModal = false;
   let ordenes: NuevaComandaData[] = [];
 
-  function handleSaveOrden(event: CustomEvent<NuevaComandaData>): void {
+  function handleSaveOrden(event: CustomEvent<NuevaComandaData>) {
     const nuevaOrden = event.detail;
     ordenes = [nuevaOrden, ...ordenes];
     showModal = false;
   }
-
-  function abrirModal(e?: MouseEvent): void {
-    if (e) e.preventDefault();
-    showModal = true;
-  }
 </script>
 
-<div class="p-6 max-w-4xl mx-auto">
+<div class="p-4 max-w-4xl mx-auto">
   <div class="flex justify-between items-center mb-6">
-    <h1 class="text-2xl font-bold text-gray-800">Comandas Activas</h1>
+    <h1 class="text-2xl font-bold">Comandas Activas</h1>
     <button
-      on:click={abrirModal}
-      class="bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-md transition-colors text-sm"
+      on:click={() => (showModal = true)}
+      class="bg-red-600 text-white font-bold py-2 px-4 rounded-xl"
     >
       + Nueva Comanda
     </button>
   </div>
 
+  <!-- LISTA DE COMANDAS REGISTRADAS -->
   {#if ordenes.length === 0}
-    <div class="text-center py-12 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200">
-      <p class="text-gray-500">No hay comandas registradas.</p>
-    </div>
+    <p class="text-gray-500 text-center py-8">No hay comandas registradas.</p>
   {:else}
-    <div class="space-y-4">
+    <div class="space-y-3">
       {#each ordenes as orden (orden.id)}
-        <div class="p-4 bg-white rounded-2xl shadow-sm border border-gray-100 flex justify-between items-start">
+        <div class="p-4 bg-white rounded-xl shadow border border-gray-100 flex justify-between">
           <div>
-            <h2 class="font-bold text-gray-800">{orden.clienteNombre || 'Cliente General'}</h2>
-            <p class="text-xs text-gray-500">{orden.ubicacion} • {orden.contacto}</p>
-            {#if orden.observaciones}
-              <p class="text-xs text-amber-700 mt-1">Obs: {orden.observaciones}</p>
-            {/if}
-            <div class="mt-2 text-xs text-gray-600">
+            <p class="font-bold">{orden.clienteNombre || 'Cliente General'}</p>
+
+            <!-- Lista de productos de la comanda guardada -->
+            <div class="text-xs text-gray-600 mt-1">
               {#each orden.items as item}
-                <span class="mr-2">• {item.cantidad}x {item.nombre}</span>
+                <span class="mr-2">• {item.cantidad}x {item.nombre} (${item.precio * item.cantidad})</span>
               {/each}
             </div>
           </div>
-          <div class="text-right">
-            <span class="text-lg font-bold text-red-600">${orden.total.toFixed(2)}</span>
-          </div>
+          <p class="font-black text-red-600 text-lg">${orden.total}</p>
         </div>
       {/each}
     </div>
   {/if}
 
+  <!-- ⚠️ ÚNICA LLAMADA AL MODAL (Asegúrate de que no haya otro HTML de modal abajo) -->
   <ModalNuevaOrden
     isOpen={showModal}
     on:close={() => (showModal = false)}
