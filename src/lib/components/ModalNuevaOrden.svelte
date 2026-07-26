@@ -3,52 +3,40 @@
 </script>
 
 <script lang="ts">
-  import { createEventDispatcher, onDestroy } from 'svelte';
   import OrderForm from './OrderForm.svelte';
   import type { NuevaComandaData } from './OrderForm.svelte';
 
-  export let isOpen: boolean = false;
-
-  const dispatch = createEventDispatcher<{
-    close: void;
-    save: NuevaComandaData;
-  }>();
-
-  $: if (typeof document !== 'undefined') {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+  interface Props {
+    isOpen?: boolean;
+    onClose?: () => void;
+    onSave?: (orden: NuevaComandaData) => void;
   }
 
-  onDestroy(() => {
+  let { isOpen = false, onClose, onSave }: Props = $props();
+
+  $effect(() => {
     if (typeof document !== 'undefined') {
-      document.body.style.overflow = '';
+      document.body.style.overflow = isOpen ? 'hidden' : '';
     }
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.body.style.overflow = '';
+      }
+    };
   });
-
-  function handleClose() {
-    dispatch('close');
-  }
-
-  function handleSave(event: CustomEvent<NuevaComandaData>) {
-    dispatch('save', event.detail);
-    handleClose();
-  }
 </script>
 
 {#if isOpen}
   <div
     class="modal-backdrop"
-    on:click|self={handleClose}
-    on:keydown={(e) => e.key === 'Escape' && handleClose()}
+    onclick={(e) => e.target === e.currentTarget && onClose?.()}
+    onkeydown={(e) => e.key === 'Escape' && onClose?.()}
     tabindex="-1"
     role="dialog"
     aria-modal="true"
   >
     <div class="modal-card">
-      <OrderForm on:close={handleClose} on:save={handleSave} />
+      <OrderForm {onClose} {onSave} />
     </div>
   </div>
 {/if}

@@ -39,16 +39,6 @@ function deferred() {
 		reject
 	};
 }
-/**
-* @template V
-* @param {V} value
-* @param {V | (() => V)} fallback
-* @param {boolean} [lazy]
-* @returns {V}
-*/
-function fallback(value, fallback, lazy = false) {
-	return value === void 0 ? lazy ? fallback() : fallback : value;
-}
 //#endregion
 //#region node_modules/svelte/src/internal/client/reactivity/equality.js
 /** @import { Equals } from '#client' */
@@ -4192,19 +4182,6 @@ function slot(renderer, $$props, name, slot_props, fallback_fn) {
 	if (slot_fn !== void 0) slot_fn(renderer, slot_props);
 	else fallback_fn?.();
 }
-/**
-* Legacy mode: If the prop has a fallback and is bound in the
-* parent component, propagate the fallback value upwards.
-* @param {Record<string, unknown>} props_parent
-* @param {Record<string, unknown>} props_now
-*/
-function bind_props(props_parent, props_now) {
-	for (const key of Object.keys(props_now)) {
-		const initial_value = props_parent[key];
-		const value = props_now[key];
-		if (initial_value === void 0 && value !== void 0 && Object.getOwnPropertyDescriptor(props_parent, key)?.set) props_parent[key] = value;
-	}
-}
 /** @param {any} array_like_or_iterator */
 function ensure_array_like(array_like_or_iterator) {
 	if (array_like_or_iterator) return array_like_or_iterator.length !== void 0 ? array_like_or_iterator : Array.from(array_like_or_iterator);
@@ -4237,4 +4214,4 @@ function derived(fn) {
 	};
 }
 //#endregion
-export { hydration_mismatch as $, active_effect as A, init_operations as B, attr as C, derived$1 as D, is_passive_event as E, component_root as F, component_context as G, set as H, clear_text_content as I, async_mode_flag as J, pop$1 as K, create_text as L, get as M, set_active_effect as N, readable as O, set_active_reaction as P, set_hydrating as Q, get_first_child as R, getAbortSignal as S, escape_html as T, flushSync as U, mutable_source as V, boundary as W, hydrating as X, hydrate_node as Y, set_hydrate_node as Z, setContext as _, ensure_array_like as a, LEGACY_PROPS as at, hydratable_serialization_failed as b, store_get as c, define_property as ct, get_user_code_location as d, run as dt, lifecycle_double_unmount as et, get_render_context as f, hasContext as g, getContext as h, derived as i, experimental_async_required as it, active_reaction as j, writable as k, stringify as l, fallback as lt, getAllContexts as m, attr_style as n, HYDRATION_ERROR as nt, render as o, STATE_SYMBOL as ot, createContext as p, push$1 as q, bind_props as r, hydration_failed as rt, slot as s, array_from as st, attr_class as t, state_proxy_unmount as tt, unsubscribe_stores as u, noop as ut, ssr_context as v, clsx$1 as w, lifecycle_function_unavailable as x, hydratable_clobbering as y, get_next_sibling as z };
+export { lifecycle_double_unmount as $, active_reaction as A, mutable_source as B, clsx$1 as C, readable as D, derived$1 as E, clear_text_content as F, pop$1 as G, flushSync as H, create_text as I, hydrate_node as J, push$1 as K, get_first_child as L, set_active_effect as M, set_active_reaction as N, writable as O, component_root as P, hydration_mismatch as Q, get_next_sibling as R, attr as S, is_passive_event as T, boundary as U, set as V, component_context as W, set_hydrate_node as X, hydrating as Y, set_hydrating as Z, ssr_context as _, render as a, STATE_SYMBOL as at, lifecycle_function_unavailable as b, stringify as c, noop as ct, get_render_context as d, state_proxy_unmount as et, createContext as f, setContext as g, hasContext as h, ensure_array_like as i, LEGACY_PROPS as it, get as j, active_effect as k, unsubscribe_stores as l, run as lt, getContext as m, attr_style as n, hydration_failed as nt, slot as o, array_from as ot, getAllContexts as p, async_mode_flag as q, derived as r, experimental_async_required as rt, store_get as s, define_property as st, attr_class as t, HYDRATION_ERROR as tt, get_user_code_location as u, hydratable_clobbering as v, escape_html as w, getAbortSignal as x, hydratable_serialization_failed as y, init_operations as z };

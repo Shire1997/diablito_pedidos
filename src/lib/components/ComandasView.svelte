@@ -2,11 +2,11 @@
   import ModalNuevaOrden from '$lib/components/ModalNuevaOrden.svelte';
   import type { NuevaComandaData } from '$lib/components/ModalNuevaOrden.svelte';
 
-  let showModal = false;
-  let ordenes: NuevaComandaData[] = [];
+  // Estado reactivo en Svelte 5 ($state)
+  let showModal = $state(false);
+  let ordenes = $state<NuevaComandaData[]>([]);
 
-  function handleSaveOrden(event: CustomEvent<NuevaComandaData>) {
-    const nuevaOrden = event.detail;
+  function handleSaveOrden(nuevaOrden: NuevaComandaData) {
     ordenes = [nuevaOrden, ...ordenes];
     showModal = false;
   }
@@ -16,8 +16,8 @@
   <div class="flex justify-between items-center mb-6">
     <h1 class="text-2xl font-bold">Comandas Activas</h1>
     <button
-      on:click={() => (showModal = true)}
-      class="bg-red-600 text-white font-bold py-2 px-4 rounded-xl"
+      onclick={() => (showModal = true)}
+      class="bg-red-600 text-white font-bold py-2 px-4 rounded-xl cursor-pointer"
     >
       + Nueva Comanda
     </button>
@@ -33,7 +33,6 @@
           <div>
             <p class="font-bold">{orden.clienteNombre || 'Cliente General'}</p>
 
-            <!-- Lista de productos de la comanda guardada -->
             <div class="text-xs text-gray-600 mt-1">
               {#each orden.items as item}
                 <span class="mr-2">• {item.cantidad}x {item.nombre} (${item.precio * item.cantidad})</span>
@@ -46,10 +45,10 @@
     </div>
   {/if}
 
-  <!-- ⚠️ ÚNICA LLAMADA AL MODAL (Asegúrate de que no haya otro HTML de modal abajo) -->
+  <!-- MODAL CON PROPS NATIVAS DE SVELTE 5 -->
   <ModalNuevaOrden
     isOpen={showModal}
-    on:close={() => (showModal = false)}
-    on:save={handleSaveOrden}
+    onClose={() => (showModal = false)}
+    onSave={handleSaveOrden}
   />
 </div>

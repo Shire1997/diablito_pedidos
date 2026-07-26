@@ -1,6 +1,6 @@
 import "./index-server.js";
 import "./internal.js";
-import { $ as hydration_mismatch, A as active_effect, B as init_operations, E as is_passive_event, F as component_root, G as component_context, H as set, I as clear_text_content, J as async_mode_flag, K as pop, L as create_text, M as get, N as set_active_effect, P as set_active_reaction, Q as set_hydrating, R as get_first_child, U as flushSync, V as mutable_source, W as boundary, X as hydrating, Y as hydrate_node, Z as set_hydrate_node, _ as setContext, at as LEGACY_PROPS, ct as define_property, i as derived, j as active_reaction, nt as HYDRATION_ERROR, o as render, q as push, rt as hydration_failed, st as array_from, z as get_next_sibling } from "./server.js";
+import { A as active_reaction, B as mutable_source, F as clear_text_content, G as pop, H as flushSync, I as create_text, J as hydrate_node, K as push, L as get_first_child, M as set_active_effect, N as set_active_reaction, P as component_root, Q as hydration_mismatch, R as get_next_sibling, T as is_passive_event, U as boundary, V as set, W as component_context, X as set_hydrate_node, Y as hydrating, Z as set_hydrating, a as render, g as setContext, it as LEGACY_PROPS, j as get, k as active_effect, nt as hydration_failed, ot as array_from, q as async_mode_flag, r as derived, st as define_property, tt as HYDRATION_ERROR, z as init_operations } from "./server.js";
 //#region \0virtual:__sveltekit/server
 var read_implementation = null;
 function set_read_implementation(fn) {
@@ -571,7 +571,7 @@ var options = {
 		app: ({ head, body, assets, nonce, env }) => "<!doctype html>\n<html lang=\"en\">\n	<head>\n		<meta charset=\"utf-8\" />\n		<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n		<meta name=\"text-scale\" content=\"scale\" />\n		" + head + "\n	</head>\n	<body data-sveltekit-preload-data=\"hover\">\n		<div style=\"display: contents\">" + body + "</div>\n	</body>\n</html>\n",
 		error: error_template_default
 	},
-	version_hash: "1is7zpt"
+	version_hash: "rmi40k"
 };
 async function get_hooks() {
 	let handle;

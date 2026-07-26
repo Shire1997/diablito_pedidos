@@ -1,5 +1,5 @@
-import { t as createEventDispatcher } from "../../chunks/index-server.js";
-import { C as attr, T as escape_html, a as ensure_array_like, c as store_get, i as derived, l as stringify, lt as fallback, n as attr_style, r as bind_props, t as attr_class, u as unsubscribe_stores, w as clsx } from "../../chunks/server.js";
+import "../../chunks/index-server.js";
+import { C as clsx, S as attr, c as stringify, i as ensure_array_like, l as unsubscribe_stores, n as attr_style, r as derived, s as store_get, t as attr_class, w as escape_html } from "../../chunks/server.js";
 import { n as registrarDisparadorSync, t as db } from "../../chunks/db.js";
 import { i as orderFormState, t as cerrarFormularioOrden } from "../../chunks/ordersStore.js";
 import "dexie";
@@ -331,24 +331,61 @@ function GestionPanel($$renderer, $$props) {
 //#region src/lib/components/OrderForm.svelte
 function OrderForm($$renderer, $$props) {
 	$$renderer.component(($$renderer) => {
-		let ordenEditar = fallback($$props["ordenEditar"], null);
-		let modo = fallback($$props["modo"], "crear");
-		let onClose = fallback($$props["onClose"], void 0);
-		let onSave = fallback($$props["onSave"], void 0);
-		createEventDispatcher();
-		ordenEditar?.clienteNombre;
-		ordenEditar?.ubicacion;
-		ordenEditar?.contacto;
-		ordenEditar?.observaciones;
-		ordenEditar?.fechaEntrega || (/* @__PURE__ */ new Date()).toISOString().slice(0, 16);
-		let items = ordenEditar?.items ? [...ordenEditar.items] : [];
-		$: items.reduce((acc, item) => acc + item.precio * item.cantidad, 0);
-		bind_props($$props, {
-			ordenEditar,
-			modo,
-			onClose,
-			onSave
-		});
+		let { ordenEditar = null, modo = "crear", onClose, onSave } = $$props;
+		let clienteNombre = ordenEditar?.clienteNombre || "";
+		let ubicacion = ordenEditar?.ubicacion || "";
+		let contacto = ordenEditar?.contacto || "";
+		let observaciones = ordenEditar?.observaciones || "";
+		let fechaEntrega = ordenEditar?.fechaEntrega || (/* @__PURE__ */ new Date()).toISOString().slice(0, 16);
+		let items = ordenEditar?.items ? JSON.parse(JSON.stringify(ordenEditar.items)) : [];
+		let total = derived(() => items.reduce((acc, item) => acc + item.precio * item.cantidad, 0));
+		const presets = [
+			{
+				nombre: "Carne extra",
+				precio: 35
+			},
+			{
+				nombre: "Choripan",
+				precio: 65
+			},
+			{
+				nombre: "Especial día",
+				precio: 95
+			},
+			{
+				nombre: "Especial día combinada",
+				precio: 118
+			},
+			{
+				nombre: "Especial premium",
+				precio: 140
+			},
+			{
+				nombre: "Grilled",
+				precio: 110
+			}
+		];
+		$$renderer.push(`<div class="order-form-container svelte-1evhwei"><header class="form-header svelte-1evhwei"><h2 class="svelte-1evhwei">${escape_html(modo === "editar" ? "Editar Comanda" : "Nueva Comanda")}</h2></header> <div class="form-body svelte-1evhwei"><div class="input-stack svelte-1evhwei"><input type="text" placeholder="Nombre del Cliente"${attr("value", clienteNombre)} class="svelte-1evhwei"/> <input type="text" placeholder="Ubicación"${attr("value", ubicacion)} class="svelte-1evhwei"/> <input type="text" placeholder="Contacto"${attr("value", contacto)} class="svelte-1evhwei"/> <input type="text" placeholder="Observaciones"${attr("value", observaciones)} class="svelte-1evhwei"/></div> <div class="date-field svelte-1evhwei"><label for="fechaEntrega" class="svelte-1evhwei">Fecha y hora de entrega:</label> <input id="fechaEntrega" type="datetime-local"${attr("value", fechaEntrega)} class="svelte-1evhwei"/></div> <div class="presets-container svelte-1evhwei"><!--[-->`);
+		const each_array = ensure_array_like(presets);
+		for (let $$index = 0, $$length = each_array.length; $$index < $$length; $$index++) {
+			let preset = each_array[$$index];
+			$$renderer.push(`<button type="button" class="btn-preset svelte-1evhwei">+ ${escape_html(preset.nombre)}</button>`);
+		}
+		$$renderer.push(`<!--]--></div> <div class="resumen-card svelte-1evhwei"><p class="resumen-title svelte-1evhwei">Resumen:</p> `);
+		if (items.length === 0) {
+			$$renderer.push("<!--[0-->");
+			$$renderer.push(`<p class="empty-state svelte-1evhwei">No hay productos agregados a la comanda.</p>`);
+		} else {
+			$$renderer.push("<!--[-1-->");
+			$$renderer.push(`<div class="items-list svelte-1evhwei"><!--[-->`);
+			const each_array_1 = ensure_array_like(items);
+			for (let i = 0, $$length = each_array_1.length; i < $$length; i++) {
+				let item = each_array_1[i];
+				$$renderer.push(`<div class="item-row svelte-1evhwei"><span class="item-name svelte-1evhwei">${escape_html(item.nombre)}</span> <div class="item-actions svelte-1evhwei"><div class="counter svelte-1evhwei"><button type="button" class="svelte-1evhwei">-</button> <span class="svelte-1evhwei">${escape_html(item.cantidad)}</span> <button type="button" class="svelte-1evhwei">+</button></div> <span class="item-total svelte-1evhwei">$${escape_html((item.precio * item.cantidad).toFixed(2))}</span> <button type="button" class="btn-delete svelte-1evhwei">✕</button></div></div>`);
+			}
+			$$renderer.push(`<!--]--></div>`);
+		}
+		$$renderer.push(`<!--]--> <div class="total-bar svelte-1evhwei"><span>Total:</span> <span class="total-price svelte-1evhwei">$${escape_html(total().toFixed(2))}</span></div></div></div> <footer class="form-footer svelte-1evhwei"><button type="button" class="btn-cancel svelte-1evhwei">Cancelar</button> <button type="button" class="btn-submit svelte-1evhwei">Enviar a Cocina</button></footer></div>`);
 	});
 }
 //#endregion

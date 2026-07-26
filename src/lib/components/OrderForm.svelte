@@ -20,32 +20,33 @@
 </script>
 
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  // 1. Declaración de Props en Svelte 5
+  interface Props {
+    ordenEditar?: any;
+    modo?: 'crear' | 'editar' | 'detalle';
+    onClose?: () => void;
+    onSave?: (orden: NuevaComandaData) => void;
+  }
 
-  // Props para Svelte 5 y Layout
-  export let ordenEditar: any = null;
-  export let modo: 'crear' | 'editar' | 'detalle' = 'crear';
-  
-  // Handlers de eventos compatibles con Svelte 5
-  export let onClose: (() => void) | undefined = undefined;
-  export let onclose: (() => void) | undefined = undefined;
-  export let onSave: ((orden: NuevaComandaData) => void) | undefined = undefined;
-  export let onsave: ((orden: NuevaComandaData) => void) | undefined = undefined;
+  let {
+    ordenEditar = null,
+    modo = 'crear',
+    onClose,
+    onSave
+  }: Props = $props();
 
-  const dispatch = createEventDispatcher<{
-    close: void;
-    save: NuevaComandaData;
-  }>();
+  // 2. Estado reactivo mediante Runes ($state)
+  let clienteNombre = $state(ordenEditar?.clienteNombre || '');
+  let ubicacion = $state(ordenEditar?.ubicacion || '');
+  let contacto = $state(ordenEditar?.contacto || '');
+  let observaciones = $state(ordenEditar?.observaciones || '');
+  let fechaEntrega = $state(ordenEditar?.fechaEntrega || new Date().toISOString().slice(0, 16));
+  let items = $state<ComandaItem[]>(
+    ordenEditar?.items ? JSON.parse(JSON.stringify(ordenEditar.items)) : []
+  );
 
-  // Estado local
-  let clienteNombre = ordenEditar?.clienteNombre || '';
-  let ubicacion = ordenEditar?.ubicacion || '';
-  let contacto = ordenEditar?.contacto || '';
-  let observaciones = ordenEditar?.observaciones || '';
-  let fechaEntrega = ordenEditar?.fechaEntrega || new Date().toISOString().slice(0, 16);
-  let items: ComandaItem[] = ordenEditar?.items ? [...ordenEditar.items] : [];
-
-  $: total = items.reduce((acc, item) => acc + item.precio * item.cantidad, 0);
+  // 3. Cálculo derivado reactivo ($derived)
+  let total = $derived(items.reduce((acc, item) => acc + item.precio * item.cantidad, 0));
 
   const presets = [
     { nombre: 'Carne extra', precio: 35 },
@@ -60,17 +61,13 @@
     const existingIndex = items.findIndex((i) => i.nombre === preset.nombre);
     if (existingIndex !== -1) {
       items[existingIndex].cantidad += 1;
-      items = [...items];
     } else {
-      items = [
-        ...items,
-        {
-          id: 'item-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-          nombre: preset.nombre,
-          precio: preset.precio,
-          cantidad: 1
-        }
-      ];
+      items.push({
+        id: 'item-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        nombre: preset.nombre,
+        precio: preset.precio,
+        cantidad: 1
+      });
     }
   }
 
@@ -78,16 +75,13 @@
     const nuevaCant = items[index].cantidad + delta;
     if (nuevaCant > 0) {
       items[index].cantidad = nuevaCant;
-      items = [...items];
     } else {
-      items = items.filter((_, i) => i !== index);
+      items.splice(index, 1);
     }
   }
 
   function cerrarFormulario() {
-    if (typeof onClose === 'function') onClose();
-    if (typeof onclose === 'function') onclose();
-    dispatch('close');
+    if (onClose) onClose();
   }
 
   function enviarACocina() {
@@ -103,25 +97,21 @@
       contacto,
       observaciones,
       fechaEntrega,
-      items,
+      items: [...items],
       total,
       createdAt: new Date().toISOString()
     };
 
-    if (typeof onSave === 'function') onSave(orden);
-    if (typeof onsave === 'function') onsave(orden);
-    dispatch('save', orden);
+    if (onSave) onSave(orden);
     cerrarFormulario();
   }
 </script>
 
 <div class="order-form-container">
-  <!-- ENCABEZADO -->
   <header class="form-header">
     <h2>{modo === 'editar' ? 'Editar Comanda' : 'Nueva Comanda'}</h2>
   </header>
 
-  <!-- CUERPO CON SCROLL ACTIVO -->
   <div class="form-body">
     <div class="input-stack">
       <input type="text" placeholder="Nombre del Cliente" bind:value={clienteNombre} />
@@ -135,20 +125,14 @@
       <input id="fechaEntrega" type="datetime-local" bind:value={fechaEntrega} />
     </div>
 
-    <!-- PRESETS -->
     <div class="presets-container">
       {#each presets as preset}
-        <button
-          type="button"
-          class="btn-preset"
-          onclick={() => agregarPreset(preset)}
-        >
+        <button type="button" class="btn-preset" onclick={() => agregarPreset(preset)}>
           + {preset.nombre}
         </button>
       {/each}
     </div>
 
-    <!-- RESUMEN -->
     <div class="resumen-card">
       <p class="resumen-title">Resumen:</p>
 
@@ -162,24 +146,16 @@
 
               <div class="item-actions">
                 <div class="counter">
-                  <button
-                    type="button"
-                    onclick={() => cambiarCantidad(i, -1)}
-                  >-</button>
+                  <button type="button" onclick={() => cambiarCantidad(i, -1)}>-</button>
                   <span>{item.cantidad}</span>
-                  <button
-                    type="button"
-                    onclick={() => cambiarCantidad(i, 1)}
-                  >+</button>
+                  <button type="button" onclick={() => cambiarCantidad(i, 1)}>+</button>
                 </div>
 
                 <span class="item-total">${(item.precio * item.cantidad).toFixed(2)}</span>
 
-                <button
-                  type="button"
-                  class="btn-delete"
-                  onclick={() => cambiarCantidad(i, -item.cantidad)}
-                >✕</button>
+                <button type="button" class="btn-delete" onclick={() => cambiarCantidad(i, -item.cantidad)}>
+                  ✕
+                </button>
               </div>
             </div>
           {/each}
@@ -193,20 +169,11 @@
     </div>
   </div>
 
-  <!-- BOTONES DE ACCIÓN -->
   <footer class="form-footer">
-    <button
-      type="button"
-      class="btn-cancel"
-      onclick={cerrarFormulario}
-    >
+    <button type="button" class="btn-cancel" onclick={cerrarFormulario}>
       Cancelar
     </button>
-    <button
-      type="button"
-      class="btn-submit"
-      onclick={enviarACocina}
-    >
+    <button type="button" class="btn-submit" onclick={enviarACocina}>
       Enviar a Cocina
     </button>
   </footer>
