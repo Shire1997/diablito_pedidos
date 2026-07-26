@@ -14,6 +14,19 @@
 
   let { isOpen = false, onClose, onSave }: Props = $props();
 
+  // Acción de Portal: Mueve el modal fuera del carrusel con transform
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        if (node.parentNode) {
+          node.parentNode.removeChild(node);
+        }
+      }
+    };
+  }
+
+  // Bloquea el scroll del fondo cuando el modal está abierto
   $effect(() => {
     if (typeof document !== 'undefined') {
       document.body.style.overflow = isOpen ? 'hidden' : '';
@@ -28,6 +41,7 @@
 
 {#if isOpen}
   <div
+    use:portal
     class="modal-backdrop"
     onclick={(e) => e.target === e.currentTarget && onClose?.()}
     onkeydown={(e) => e.key === 'Escape' && onClose?.()}
@@ -43,13 +57,14 @@
 
 <style>
   .modal-backdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: rgba(0, 0, 0, 0.7);
-    z-index: 9999;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    background: rgba(0, 0, 0, 0.75);
+    z-index: 99999 !important;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -61,6 +76,9 @@
     width: 100%;
     max-width: 480px;
     max-height: 85vh;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    max-height: 85dvh;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    border-radius: 24px;
+    overflow: hidden;
   }
 </style>
