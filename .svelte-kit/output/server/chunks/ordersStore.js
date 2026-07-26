@@ -3,6 +3,18 @@ import "./index-server2.js";
 import { t as db } from "./db.js";
 import { liveQuery } from "dexie";
 //#region src/lib/ordersStore.ts
+var orderFormState = writable({
+	open: false,
+	modo: "crear",
+	ordenEditar: null
+});
+function cerrarFormularioOrden() {
+	orderFormState.set({
+		open: false,
+		modo: "crear",
+		ordenEditar: null
+	});
+}
 var orderBy = writable("deliveryAt");
 var selectedProductFilter = writable("todos");
 derived([
@@ -30,4 +42,4 @@ var menuProducts = readable([], (set) => {
 	return () => subscription.unsubscribe();
 });
 //#endregion
-export { orderBy as n, selectedProductFilter as r, menuProducts as t };
+export { selectedProductFilter as a, orderFormState as i, menuProducts as n, orderBy as r, cerrarFormularioOrden as t };

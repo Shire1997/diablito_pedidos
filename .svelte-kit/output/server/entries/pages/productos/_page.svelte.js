@@ -1,6 +1,6 @@
 import { S as attr, i as ensure_array_like, l as unsubscribe_stores, s as store_get, t as attr_class, w as escape_html } from "../../../chunks/server.js";
 import "../../../chunks/db.js";
-import { t as menuProducts } from "../../../chunks/ordersStore.js";
+import { n as menuProducts } from "../../../chunks/ordersStore.js";
 //#region src/routes/productos/+page.svelte
 function _page($$renderer, $$props) {
 	$$renderer.component(($$renderer) => {

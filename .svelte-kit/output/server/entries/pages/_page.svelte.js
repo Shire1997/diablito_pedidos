@@ -1,6 +1,6 @@
 import { S as attr, c as stringify, i as ensure_array_like, l as unsubscribe_stores, n as attr_style, o as slot, r as derived, s as store_get, t as attr_class, w as escape_html } from "../../chunks/server.js";
 import { t as db } from "../../chunks/db.js";
-import { n as orderBy, r as selectedProductFilter, t as menuProducts } from "../../chunks/ordersStore.js";
+import { a as selectedProductFilter, n as menuProducts, r as orderBy } from "../../chunks/ordersStore.js";
 import "dexie";
 //#region src/lib/toast.svelte.ts
 var ToastManager = class {
@@ -68,96 +68,6 @@ function VistaChef($$renderer, $$props) {
 	});
 }
 //#endregion
-//#region src/lib/components/OrderForm.svelte
-function OrderForm($$renderer, $$props) {
-	$$renderer.component(($$renderer) => {
-		var $$store_subs;
-		let { onClose, ordenEditar = null, modo = "crear" } = $$props;
-		let esSoloLectura = derived(() => modo === "detalle");
-		let clientName = ordenEditar?.clientName || "";
-		let contact = ordenEditar?.contact || "";
-		let location = ordenEditar?.location || "";
-		let observations = ordenEditar?.observations || "";
-		ordenEditar?.details;
-		function getLocalISOString(date) {
-			const offset = date.getTimezoneOffset();
-			return (/* @__PURE__ */ new Date(date.getTime() - offset * 60 * 1e3)).toISOString().slice(0, 16);
-		}
-		function obtenerFechaPorDefecto(minutosExtra) {
-			const d = /* @__PURE__ */ new Date();
-			d.setMinutes(d.getMinutes() + minutosExtra);
-			return getLocalISOString(d);
-		}
-		let deliveryDateStr = ordenEditar?.deliveryAt ? getLocalISOString(new Date(ordenEditar.deliveryAt)) : obtenerFechaPorDefecto(30);
-		let cart = ordenEditar?.items ? JSON.parse(JSON.stringify(ordenEditar.items)) : [];
-		$$renderer.push(`<div class="modal-backdrop svelte-1evhwei"><div class="modal-content svelte-1evhwei"><h2>`);
-		if (modo === "detalle") {
-			$$renderer.push("<!--[0-->");
-			$$renderer.push(`Detalle de Orden`);
-		} else {
-			$$renderer.push("<!--[-1-->");
-			$$renderer.push(`${escape_html(modo === "editar" ? "Editar Orden" : "Nueva Comanda")}`);
-		}
-		$$renderer.push(`<!--]--></h2> <div class="form-group svelte-1evhwei"><input type="text" placeholder="Nombre del Cliente"${attr("value", clientName)}${attr("disabled", esSoloLectura(), true)} class="svelte-1evhwei"/> <input type="text" placeholder="Ubicación"${attr("value", location)}${attr("disabled", esSoloLectura(), true)} class="svelte-1evhwei"/> <input type="tel" placeholder="Contacto"${attr("value", contact)}${attr("disabled", esSoloLectura(), true)} class="svelte-1evhwei"/> <input type="text" placeholder="Observaciones"${attr("value", observations)}${attr("disabled", esSoloLectura(), true)} class="svelte-1evhwei"/> <label class="fecha-label svelte-1evhwei">Fecha y hora de entrega: <input type="datetime-local"${attr("value", deliveryDateStr)}${attr("disabled", esSoloLectura(), true)} class="svelte-1evhwei"/></label></div> `);
-		if (!esSoloLectura()) {
-			$$renderer.push("<!--[0-->");
-			$$renderer.push(`<div class="productos-rapidos svelte-1evhwei"><!--[-->`);
-			const each_array = ensure_array_like(store_get($$store_subs ??= {}, "$menuProducts", menuProducts));
-			for (let $$index = 0, $$length = each_array.length; $$index < $$length; $$index++) {
-				let producto = each_array[$$index];
-				if (producto.enabled) {
-					$$renderer.push("<!--[0-->");
-					$$renderer.push(`<button class="svelte-1evhwei">+ ${escape_html(producto.name)}</button>`);
-				} else $$renderer.push("<!--[-1-->");
-				$$renderer.push(`<!--]-->`);
-			}
-			$$renderer.push(`<!--]--></div>`);
-		} else $$renderer.push("<!--[-1-->");
-		$$renderer.push(`<!--]--> <div class="carrito-resumen svelte-1evhwei"><h3 class="svelte-1evhwei">Resumen:</h3> `);
-		if (cart.length === 0) {
-			$$renderer.push("<!--[0-->");
-			$$renderer.push(`<p>Agrega productos a la orden...</p>`);
-		} else {
-			$$renderer.push("<!--[-1-->");
-			$$renderer.push(`<div class="cart-list-container svelte-1evhwei"><ul class="cart-list svelte-1evhwei" style="padding: 0; list-style: none;"><!--[-->`);
-			const each_array_1 = ensure_array_like(cart);
-			for (let $$index_1 = 0, $$length = each_array_1.length; $$index_1 < $$length; $$index_1++) {
-				let item = each_array_1[$$index_1];
-				$$renderer.push(`<li class="cart-item-container" style="display: flex; flex-direction: column; margin-bottom: 12px; border-bottom: 1px dashed #eee; padding-bottom: 10px;"><div class="cart-item svelte-1evhwei" style="display: flex; justify-content: space-between; align-items: center; width: 100%;"><span class="item-name svelte-1evhwei">${escape_html(item.name)}</span> <div class="item-controls svelte-1evhwei">`);
-				if (!esSoloLectura()) {
-					$$renderer.push("<!--[0-->");
-					$$renderer.push(`<button class="btn-qty svelte-1evhwei">-</button>`);
-				} else $$renderer.push("<!--[-1-->");
-				$$renderer.push(`<!--]--> <span class="qty svelte-1evhwei">${escape_html(item.quantity)}</span> `);
-				if (!esSoloLectura()) {
-					$$renderer.push("<!--[0-->");
-					$$renderer.push(`<button class="btn-qty svelte-1evhwei">+</button>`);
-				} else $$renderer.push("<!--[-1-->");
-				$$renderer.push(`<!--]--></div> <span class="item-total svelte-1evhwei">$${escape_html(item.quantity * item.price)}</span></div> <div class="item-specifications" style="margin-top: 6px; width: 100%;">`);
-				if (!esSoloLectura()) {
-					$$renderer.push("<!--[0-->");
-					$$renderer.push(`<input type="text" placeholder="Modificaciones (ej: sin catsup, término medio, sin cebolla...)"${attr("value", item.details)} style="width: 100%; padding: 5px 10px; font-size: 0.85rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"/>`);
-				} else if (item.details) {
-					$$renderer.push("<!--[1-->");
-					$$renderer.push(`<span class="view-item-details" style="font-size: 0.85rem; color: #d97706; font-weight: 600; font-style: italic; display: block; margin-top: 2px;">⚠️ Modificaciones: ${escape_html(item.details)}</span>`);
-				} else $$renderer.push("<!--[-1-->");
-				$$renderer.push(`<!--]--></div></li>`);
-			}
-			$$renderer.push(`<!--]--></ul></div> <div class="gran-total svelte-1evhwei"><strong>Total:</strong> <strong>$${escape_html(cart.reduce((total, item) => total + item.quantity * item.price, 0))}</strong></div>`);
-		}
-		$$renderer.push(`<!--]--></div> <div class="acciones svelte-1evhwei">`);
-		if (esSoloLectura()) {
-			$$renderer.push("<!--[0-->");
-			$$renderer.push(`<button class="btn-guardar svelte-1evhwei">Cerrar</button>`);
-		} else {
-			$$renderer.push("<!--[-1-->");
-			$$renderer.push(`<button class="btn-cancelar svelte-1evhwei">Cancelar</button> <button class="btn-guardar svelte-1evhwei">${escape_html(modo === "editar" ? "Guardar Cambios" : "Enviar a Cocina")}</button>`);
-		}
-		$$renderer.push(`<!--]--></div></div></div>`);
-		if ($$store_subs) unsubscribe_stores($$store_subs);
-	});
-}
-//#endregion
 //#region src/lib/components/ToastContainer.svelte
 function ToastContainer($$renderer, $$props) {
 	$$renderer.component(($$renderer) => {
@@ -186,9 +96,6 @@ function _page($$renderer, $$props) {
 		var $$store_subs;
 		let ordenParaCobrar = null;
 		let appState = { modo: "shopper" };
-		let mostrarFormulario = false;
-		let ordenEditando = null;
-		let modoFormulario = "editar";
 		let ordenesPendientes = [];
 		let selectedOrderIds = [];
 		let draggedIndex = null;
@@ -408,19 +315,7 @@ function _page($$renderer, $$props) {
 			$$renderer.push("<!--[!-->");
 			$$renderer.push(`<div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: #94a3b8; border: 2px dashed #cbd5e1; border-radius: 0.5rem; margin-top: 1rem;"><p style="font-size: 1.1rem; margin: 0;">No hay comandas registradas para esta sección.</p></div>`);
 		}
-		$$renderer.push(`<!--]--></div> <button class="fab svelte-1uha8ag">+ Nueva Orden</button> `);
-		if (mostrarFormulario) {
-			$$renderer.push("<!--[0-->");
-			OrderForm($$renderer, {
-				ordenEditar: ordenEditando,
-				modo: modoFormulario,
-				onClose: () => {
-					mostrarFormulario = false;
-					ordenEditando = null;
-				}
-			});
-		} else $$renderer.push("<!--[-1-->");
-		$$renderer.push(`<!--]--> `);
+		$$renderer.push(`<!--]--></div> `);
 		PaymentModal($$renderer, {
 			orden: ordenParaCobrar,
 			onclose: () => {

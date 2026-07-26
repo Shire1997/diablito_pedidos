@@ -13,8 +13,8 @@ android {
         // entero (no el versionName) para saber si un APK es "más nuevo".
         // Cada vez que subas una nueva build, sube este número en al menos
         // 1 (no tiene que coincidir numéricamente con versionName).
-        versionCode 25
-        versionName "2.5"
+        versionCode 26
+        versionName "2.6"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
