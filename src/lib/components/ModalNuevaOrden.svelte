@@ -1,5 +1,4 @@
 <script context="module" lang="ts">
-  // 1. Las interfaces se exportan aquí para no romper la compilación de Svelte
   export interface ComandaItem {
     id: string | number;
     nombre: string;
@@ -21,9 +20,8 @@
 </script>
 
 <script lang="ts">
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, onDestroy } from 'svelte';
 
-  // 2. Propiedad recibida desde el padre
   export let isOpen: boolean = false;
 
   const dispatch = createEventDispatcher<{
@@ -31,25 +29,45 @@
     save: NuevaComandaData;
   }>();
 
-  // Variables de formulario
+  // Bloqueo estricto del scroll de la página de fondo
+  $: if (typeof document !== 'undefined') {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+      document.body.style.position = 'fixed';
+      document.body.style.width = '100%';
+    } else {
+      document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.width = '';
+    }
+  }
+
+  onDestroy(() => {
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.width = '';
+    }
+  });
+
+  // Campos de formulario
   let clienteNombre: string = '';
   let ubicacion: string = '';
   let contacto: string = '';
   let observaciones: string = '';
   let fechaEntrega: string = new Date().toISOString().slice(0, 16);
 
-  // Lista de items del resumen
   let items: ComandaItem[] = [];
 
-  // Cálculo del total reactivo
   $: total = items.reduce((acc, item) => acc + item.precio * item.cantidad, 0);
 
-  // Opciones rápidas
   const presets = [
     { nombre: 'Carne extra', precio: 35 },
     { nombre: 'Choripan', precio: 65 },
     { nombre: 'Especial día', precio: 95 },
-    { nombre: 'Especial día combinada', precio: 118 }
+    { nombre: 'Especial día combinada', precio: 118 },
+    { nombre: 'Especial premium', precio: 140 },
+    { nombre: 'Grilled', precio: 110 }
   ];
 
   function agregarPreset(preset: { nombre: string; precio: number }) {
@@ -61,7 +79,7 @@
       items = [
         ...items,
         {
-          id: Date.now() + Math.random(),
+          id: 'item-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
           nombre: preset.nombre,
           precio: preset.precio,
           cantidad: 1
@@ -112,28 +130,26 @@
 </script>
 
 {#if isOpen}
-  <!-- Fondo Oscuro Oscurecido -->
   <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4 backdrop-blur-xs"
+    class="modal-backdrop"
     on:click|self={cerrarModal}
     on:keydown={(e) => e.key === 'Escape' && cerrarModal()}
     tabindex="-1"
     role="dialog"
     aria-modal="true"
   >
-    <!-- CAJA DEL MODAL: Altura máxima de 85vh y disposición en columna -->
-    <div class="relative flex max-h-[85vh] w-full max-w-lg flex-col rounded-3xl bg-white shadow-2xl overflow-hidden">
+    <div class="modal-card">
 
-      <!-- A. ENCABEZADO FIJO (shrink-0 asegura que nunca se aplaste) -->
-      <div class="shrink-0 border-b border-gray-100 px-6 py-4 bg-white">
+      <!-- ENCABEZADO FIJO -->
+      <header class="modal-header">
         <h2 class="text-xl font-extrabold text-gray-900">Nueva Comanda</h2>
-      </div>
+      </header>
 
-      <!-- B. CUERPO CON SCROLL AUTOMÁTICO (flex-1 + overflow-y-auto) -->
-      <div class="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+      <!-- CUERPO CON SCROLL -->
+      <div class="modal-body space-y-4">
         
         <!-- Formulario -->
-        <div class="space-y-3">
+        <div class="space-y-2.5">
           <input
             type="text"
             placeholder="Nombre del Cliente"
@@ -173,52 +189,53 @@
           />
         </div>
 
-        <!-- Botones Rápidos -->
+        <!-- Botones de Selección Rápida -->
         <div class="flex flex-wrap gap-2 pt-1">
           {#each presets as preset}
             <button
               type="button"
               on:click={() => agregarPreset(preset)}
-              class="rounded-xl bg-amber-200/90 hover:bg-amber-300 text-amber-950 px-3 py-1.5 text-xs font-bold transition-colors"
+              class="rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 px-3 py-1.5 text-xs font-bold transition-colors"
             >
               + {preset.nombre}
             </button>
           {/each}
         </div>
 
-        <!-- Tarjeta de Resumen y Total -->
-        <div class="rounded-2xl bg-gray-100 p-4 space-y-3">
+        <!-- TARJETA DE RESUMEN Y LISTA DE PRODUCTOS -->
+        <div class="resumen-box">
           <p class="font-bold text-gray-900 text-sm">Resumen:</p>
 
           {#if items.length === 0}
-            <p class="text-xs text-gray-400 italic">No hay productos agregados a la comanda.</p>
+            <p class="text-xs text-gray-400 italic py-2">No hay productos agregados a la comanda.</p>
           {:else}
-            <div class="space-y-2">
+            <!-- Contenedor dedicado para la lista de productos agregados -->
+            <div class="items-list-wrapper">
               {#each items as item, i (item.id)}
-                <div class="flex justify-between items-center text-sm text-gray-800">
-                  <span class="font-semibold">{item.nombre}</span>
+                <div class="item-row">
+                  <span class="font-semibold text-gray-800 text-sm">{item.nombre}</span>
 
-                  <div class="flex items-center gap-3">
+                  <div class="flex items-center gap-2">
                     <div class="flex items-center border border-gray-300 rounded-lg bg-white overflow-hidden text-xs">
                       <button
                         type="button"
                         on:click={() => cambiarCantidad(i, -1)}
-                        class="px-2 py-0.5 hover:bg-gray-100 font-bold text-gray-600"
+                        class="px-2 py-1 hover:bg-gray-100 font-bold text-gray-700"
                       >-</button>
-                      <span class="px-2 font-medium">{item.cantidad}</span>
+                      <span class="px-2 font-bold">{item.cantidad}</span>
                       <button
                         type="button"
                         on:click={() => cambiarCantidad(i, 1)}
-                        class="px-2 py-0.5 hover:bg-gray-100 font-bold text-gray-600"
+                        class="px-2 py-1 hover:bg-gray-100 font-bold text-gray-700"
                       >+</button>
                     </div>
 
-                    <span class="font-bold min-w-[50px] text-right">${(item.precio * item.cantidad).toFixed(2)}</span>
+                    <span class="font-bold text-sm min-w-[50px] text-right">${(item.precio * item.cantidad).toFixed(2)}</span>
 
                     <button
                       type="button"
                       on:click={() => eliminarItem(i)}
-                      class="text-red-500 hover:text-red-700 text-xs font-bold p-1"
+                      class="text-red-500 hover:text-red-700 font-bold text-xs p-1"
                     >✕</button>
                   </div>
                 </div>
@@ -226,8 +243,8 @@
             </div>
           {/if}
 
-          <!-- Desglose del Total -->
-          <div class="border-t border-dashed border-gray-300 pt-3 flex justify-between items-center">
+          <!-- Desglose de Total -->
+          <div class="total-row">
             <span class="font-bold text-gray-900 text-sm">Total:</span>
             <span class="text-xl font-black text-gray-900">${total.toFixed(2)}</span>
           </div>
@@ -235,8 +252,8 @@
 
       </div>
 
-      <!-- C. PIE DE PÁGINA FIJO (shrink-0 evita que quede sobrepuesto sobre el resumen) -->
-      <div class="shrink-0 border-t border-gray-100 p-4 bg-white flex gap-3">
+      <!-- PIE DE PÁGINA FIJO -->
+      <footer class="modal-footer">
         <button
           type="button"
           on:click={cerrarModal}
@@ -252,8 +269,106 @@
         >
           Enviar a Cocina
         </button>
-      </div>
+      </footer>
 
     </div>
   </div>
 {/if}
+
+<style>
+  /* Fondo Oscuro / Backdrop */
+  .modal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.75);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    box-sizing: border-box;
+  }
+
+  /* Tarjeta del Modal */
+  .modal-card {
+    background: #ffffff;
+    width: 100%;
+    max-width: 500px;
+    max-height: 80vh;
+    max-height: 80dvh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  }
+
+  /* Encabezado */
+  .modal-header {
+    flex-shrink: 0;
+    padding: 16px 20px;
+    border-bottom: 1px solid #f3f4f6;
+    background: #ffffff;
+  }
+
+  /* Cuerpo Principal con Scroll Forzado */
+  .modal-body {
+    flex: 1 1 auto;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    min-height: 0;
+    padding: 16px 20px;
+  }
+
+  /* Tarjeta de Resumen */
+  .resumen-box {
+    flex-shrink: 0;
+    background-color: #f3f4f6;
+    border-radius: 16px;
+    padding: 16px;
+    margin-top: 12px;
+  }
+
+  /* Sub-scroll para la lista de productos */
+  .items-list-wrapper {
+    margin: 10px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 160px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  /* Fila individual de producto */
+  .item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  }
+
+  /* Fila de Total */
+  .total-row {
+    border-top: 1px dashed #d1d5db;
+    padding-top: 12px;
+    margin-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* Pie de página con botones */
+  .modal-footer {
+    flex-shrink: 0;
+    padding: 16px 20px;
+    border-top: 1px solid #f3f4f6;
+    background: #ffffff;
+    display: flex;
+    gap: 12px;
+  }
+</style>
