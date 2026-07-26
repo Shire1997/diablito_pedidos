@@ -1,66 +1,61 @@
-<script>
-  import ModalNuevaOrden from './ModalNuevaOrden.svelte';
+<script lang="ts">
+  import ModalNuevaOrden from '$lib/components/ModalNuevaOrden.svelte';
+  import type { NuevaOrden } from '$lib/types';
 
-  let showModal = false;
-  let ordenes = [];
+  let showModal: boolean = false;
+  
+  // Tipado explícito de la lista de órdenes para evitar inferencias 'any[]' o 'never[]'
+  let ordenes: NuevaOrden[] = [];
 
-  function handleSaveOrden(event) {
+  function handleSaveOrden(event: CustomEvent<NuevaOrden>): void {
     const nuevaOrden = event.detail;
     ordenes = [nuevaOrden, ...ordenes];
+    showModal = false;
   }
 
-  function abrirModal(e) {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
+  function abrirModal(e?: MouseEvent): void {
+    if (e) e.preventDefault();
     showModal = true;
   }
 </script>
 
-<div class="relative min-h-[100dvh] pb-24 p-4 bg-gray-50">
-  <!-- Encabezado -->
-  <header class="mb-6">
-    <h1 class="text-2xl font-bold text-gray-800">Gestión de Comandas</h1>
-    <p class="text-xs text-gray-500">Órdenes activas de clientes</p>
-  </header>
+<div class="p-6 max-w-4xl mx-auto">
+  <div class="flex justify-between items-center mb-6">
+    <h1 class="text-2xl font-bold text-gray-800">Comandas Activas</h1>
+    <button
+      on:click={abrirModal}
+      class="bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-4 rounded-xl shadow-md transition-colors"
+    >
+      + Nueva Orden
+    </button>
+  </div>
 
-  <!-- Lista de Comandas -->
-  <main class="space-y-3">
-    {#if ordenes.length === 0}
-      <div class="text-center py-12 text-gray-400 bg-white rounded-xl border border-dashed border-gray-300 p-6">
-        <p class="font-medium">No hay comandas registradas.</p>
-        <p class="text-xs mt-1">Usa el botón flotante "+" para agregar una nueva.</p>
-      </div>
-    {:else}
+  {#if ordenes.length === 0}
+    <div class="text-center py-12 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200">
+      <p class="text-gray-500">No hay órdenes registradas.</p>
+    </div>
+  {:else}
+    <div class="space-y-4">
       {#each ordenes as orden (orden.id)}
         <div class="p-4 bg-white rounded-xl shadow-sm border border-gray-100 flex justify-between items-start">
           <div>
-            <h4 class="font-bold text-gray-800">{orden.cliente}</h4>
-            <p class="text-xs text-gray-500">{orden.direccion || 'Sin dirección'}</p>
-            {#if orden.notas}
-              <p class="text-xs bg-orange-50 text-orange-700 px-2 py-1 rounded mt-2 inline-block">
-                {orden.notas}
-              </p>
-            {/if}
+            <h2 class="font-bold text-gray-800">{orden.clienteNombre || 'Cliente General'}</h2>
+            <p class="text-xs text-gray-500">{orden.clienteDireccion}</p>
+            <div class="mt-2 text-xs text-gray-600">
+              {#each orden.items as item}
+                <span class="mr-2">• {item.cantidad}x {item.nombre}</span>
+              {/each}
+            </div>
           </div>
-          <span class="font-bold text-orange-600 text-lg">${orden.total.toFixed(2)}</span>
+          <div class="text-right">
+            <span class="text-lg font-bold text-orange-600">${orden.total.toFixed(2)}</span>
+          </div>
         </div>
       {/each}
-    {/if}
-  </main>
+    </div>
+  {/if}
 
-  <!-- Botón Flotante (FAB) Exclusivo de esta Vista -->
-  <button
-    type="button"
-    on:click={abrirModal}
-    class="fixed bottom-6 right-6 z-40 bg-orange-600 hover:bg-orange-700 active:scale-90 text-white w-14 h-14 rounded-full shadow-xl flex items-center justify-center font-bold text-2xl transition-all duration-150 touch-manipulation focus:outline-none"
-    aria-label="Agregar Nueva Orden"
-  >
-    +
-  </button>
-
-  <!-- Componente Modal -->
+  <!-- Componente Modal con props e interfaces corregidas -->
   <ModalNuevaOrden 
     isOpen={showModal} 
     on:close={() => (showModal = false)} 
