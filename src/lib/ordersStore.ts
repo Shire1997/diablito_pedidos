@@ -2,6 +2,35 @@ import { writable, derived, readable } from 'svelte/store';
 import { liveQuery } from 'dexie';
 import { db, type Order, type OrderItem, type FilterProduct } from './db';
 
+// Estado compartido del modal "Nueva Comanda / Editar / Detalle".
+// Vive aquí (y no dentro de +page.svelte) para que el botón flotante y el
+// modal puedan mostrarse desde +layout.svelte, FUERA del carrusel de 3
+// paneles (Estadísticas | Pedidos | Gestión). Esto evita que el
+// `position: fixed`/`absolute` del botón y del modal queden atrapados
+// dentro de la franja con `transform` del carrusel (lo cual los hacía
+// aparecer en el panel de Gestión o fuera de la pantalla visible).
+export const orderFormState = writable<{
+  open: boolean;
+  modo: 'crear' | 'editar' | 'detalle';
+  ordenEditar: Order | null;
+}>({ open: false, modo: 'crear', ordenEditar: null });
+
+export function abrirCrearOrden() {
+  orderFormState.set({ open: true, modo: 'crear', ordenEditar: null });
+}
+
+export function abrirDetalleOrden(order: Order) {
+  orderFormState.set({ open: true, modo: 'detalle', ordenEditar: order });
+}
+
+export function abrirEditarOrden(order: Order) {
+  orderFormState.set({ open: true, modo: 'editar', ordenEditar: order });
+}
+
+export function cerrarFormularioOrden() {
+  orderFormState.set({ open: false, modo: 'crear', ordenEditar: null });
+}
+
 // Opciones de ordenación accesibles desde la UI
 export type OrderByOptions = 'createdAt' | 'deliveryAt';
 

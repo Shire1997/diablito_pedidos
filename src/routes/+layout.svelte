@@ -3,6 +3,8 @@
   import { iniciarEscuchaTiempoReal, descargarOrdenesIniciales,sincronizarPendientesOffline } from '$lib/sync';
   import EstadisticasPanel from '$lib/components/EstadisticasPanel.svelte';
   import GestionPanel from '$lib/components/GestionPanel.svelte';
+  import OrderForm from '$lib/components/OrderForm.svelte';
+  import { orderFormState, abrirCrearOrden, cerrarFormularioOrden } from '$lib/ordersStore';
   // Svelte 5: Extraemos los "children" (las páginas) de las propiedades
   let { children } = $props();
 
@@ -148,6 +150,37 @@
   </div>
 </div>
 
+<!--
+  ⚠️ El botón "+ Nueva Orden" y el modal de OrderForm viven AQUÍ, como
+  hermanos de `.carrusel-contenedor`, y NO dentro de +page.svelte.
+
+  Motivo: `.carrusel-pistas` usa `transform: translateX(...)` para animar
+  el swipe entre los 3 paneles (Estadísticas | Pedidos | Gestión). En CSS,
+  un ancestro con `transform` se convierte en el "contenedor de referencia"
+  para sus descendientes con `position: fixed` o `absolute`. Si el botón y
+  el modal viven dentro del carrusel, terminan posicionados respecto a la
+  franja completa de los 3 paneles (y no respecto a la pantalla), lo que
+  hacía que el botón "se viera" en el panel de Gestión y que el modal
+  quedara centrado fuera de la zona visible.
+
+  Al vivir aquí afuera, `position: fixed` funciona de forma normal
+  (relativo a la ventana del navegador), y con `{#if panelActivo === 'main'}`
+  solo se muestran cuando el usuario está viendo el panel de Pedidos.
+-->
+{#if panelActivo === 'main'}
+  <button class="fab" onclick={abrirCrearOrden}>
+    + Nueva Orden
+  </button>
+{/if}
+
+{#if $orderFormState.open}
+  <OrderForm
+    ordenEditar={$orderFormState.ordenEditar}
+    modo={$orderFormState.modo}
+    onClose={cerrarFormularioOrden}
+  />
+{/if}
+
 <style>
   :global(body) {
     margin: 0;
@@ -204,5 +237,31 @@
   .app-container {
     background-color: #ffffff;
     box-shadow: 0 0 10px rgba(0,0,0,0.1);
+  }
+
+  /* === BOTÓN FLOTANTE (FAB) "+ Nueva Orden" ===
+     Vive fuera de `.carrusel-contenedor`, así que `position: fixed` se
+     calcula respecto a la ventana real del navegador (no del carrusel).
+     Lo centramos horizontalmente al ancho de la app (max 600px) para que
+     en pantallas anchas (Chromebook/desktop) quede alineado con el resto
+     de la interfaz, en vez de pegado a la esquina del monitor. */
+  .fab {
+    position: fixed;
+    bottom: 2rem;
+    right: max(2rem, calc(50vw - 300px + 2rem));
+    background: #111827;
+    color: white;
+    border: none;
+    border-radius: 2rem;
+    padding: 0.8rem 1.5rem;
+    font-size: 1rem;
+    font-weight: bold;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+    z-index: 60;
+    cursor: pointer;
+  }
+  .fab:hover {
+    background: #1f2937;
+    transform: translateY(-2px);
   }
 </style>

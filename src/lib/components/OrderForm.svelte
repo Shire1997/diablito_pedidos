@@ -173,47 +173,48 @@ async function eliminarProductoDelMenu(id: number) {
       <h3>Resumen:</h3>
       {#if cart.length === 0}
         <p>Agrega productos a la orden...</p>
-      {/if}
-      <ul class="cart-list" style="padding: 0; list-style: none;">
-        {#each cart as item}
-          <li class="cart-item-container" style="display: flex; flex-direction: column; margin-bottom: 12px; border-bottom: 1px dashed #eee; padding-bottom: 10px;">
-            
-            <div class="cart-item" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-              <span class="item-name">{item.name}</span>
-              
-              <div class="item-controls">
-                {#if !esSoloLectura}
-                  <button class="btn-qty" onclick={() => disminuirCantidad(item.productId)}>-</button>
-                {/if}
-                <span class="qty">{item.quantity}</span>
-                {#if !esSoloLectura}
-                  <button class="btn-qty" onclick={() => agregarAlCarrito(item.productId, item.name, item.price)}>+</button>
-                {/if}
-              </div>
-              
-              <span class="item-total">${item.quantity * item.price}</span>
-            </div>
+      {:else}
+        <div class="cart-list-container">
+          <ul class="cart-list" style="padding: 0; list-style: none;">
+            {#each cart as item}
+              <li class="cart-item-container" style="display: flex; flex-direction: column; margin-bottom: 12px; border-bottom: 1px dashed #eee; padding-bottom: 10px;">
+                
+                <div class="cart-item" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                  <span class="item-name">{item.name}</span>
+                  
+                  <div class="item-controls">
+                    {#if !esSoloLectura}
+                      <button class="btn-qty" onclick={() => disminuirCantidad(item.productId)}>-</button>
+                    {/if}
+                    <span class="qty">{item.quantity}</span>
+                    {#if !esSoloLectura}
+                      <button class="btn-qty" onclick={() => agregarAlCarrito(item.productId, item.name, item.price)}>+</button>
+                    {/if}
+                  </div>
+                  
+                  <span class="item-total">${item.quantity * item.price}</span>
+                </div>
 
-            <div class="item-specifications" style="margin-top: 6px; width: 100%;">
-              {#if !esSoloLectura}
-                <input 
-                  type="text" 
-                  placeholder="Modificaciones (ej: sin catsup, término medio, sin cebolla...)" 
-                  bind:value={item.details}
-                  style="width: 100%; padding: 5px 10px; font-size: 0.85rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"
-                />
-              {:else if item.details}
-                <span class="view-item-details" style="font-size: 0.85rem; color: #d97706; font-weight: 600; font-style: italic; display: block; margin-top: 2px;">
-                  ⚠️ Modificaciones: {item.details}
-                </span>
-              {/if}
-            </div>
+                <div class="item-specifications" style="margin-top: 6px; width: 100%;">
+                  {#if !esSoloLectura}
+                    <input 
+                      type="text" 
+                      placeholder="Modificaciones (ej: sin catsup, término medio, sin cebolla...)" 
+                      bind:value={item.details}
+                      style="width: 100%; padding: 5px 10px; font-size: 0.85rem; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;"
+                    />
+                  {:else if item.details}
+                    <span class="view-item-details" style="font-size: 0.85rem; color: #d97706; font-weight: 600; font-style: italic; display: block; margin-top: 2px;">
+                      ⚠️ Modificaciones: {item.details}
+                    </span>
+                  {/if}
+                </div>
 
-          </li>
-        {/each}
-      </ul>
-      
-      {#if cart.length > 0}
+              </li>
+            {/each}
+          </ul>
+        </div>
+        
         <div class="gran-total">
           <strong>Total:</strong>
           <strong>${cart.reduce((total, item) => total + (item.quantity * item.price), 0)}</strong>
@@ -244,16 +245,22 @@ async function eliminarProductoDelMenu(id: number) {
   }
   
   .modal-backdrop { 
+    /* position: fixed (no absolute): este modal se renderiza desde
+       +layout.svelte, fuera del carrusel de paneles con `transform`, así
+       que puede cubrir la ventana real del navegador sin importar el
+       scroll de la página. */
     position: fixed; 
     top: 0; 
     left: 0; 
     right: 0; 
     bottom: 0; 
-    background: rgba(0,0,0,0.5); 
+    background: rgba(0,0,0,0.6); 
     display: flex; 
     justify-content: center; 
-    align-items: flex-end; 
-    z-index: 100; 
+    align-items: center; 
+    z-index: 200; 
+    padding: 1rem;
+    box-sizing: border-box;
   }
   
   .modal-content { 
@@ -261,20 +268,29 @@ async function eliminarProductoDelMenu(id: number) {
     width: 100%; 
     max-width: 600px; 
     padding: 1.5rem; 
-    border-radius: 1rem 1rem 0 0; 
-    box-shadow: 0 -4px 10px rgba(0,0,0,0.1); 
+    border-radius: 1rem; 
+    box-shadow: 0 10px 40px rgba(0,0,0,0.2); 
     max-height: 90vh; 
     overflow-y: auto; 
     box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
   }
   
   .form-group input { 
     width: 100%; 
     padding: 0.8rem; 
-    margin-bottom: 0.5rem; 
     border: 1px solid #ccc; 
     border-radius: 0.5rem; 
     box-sizing: border-box; 
+    font-size: 1rem;
   }
 
   .form-group input:disabled {
@@ -287,37 +303,57 @@ async function eliminarProductoDelMenu(id: number) {
   .productos-rapidos { 
     display: flex; 
     gap: 0.5rem; 
-    margin: 1rem 0; 
     overflow-x: auto; 
+    padding-bottom: 0.5rem;
+    flex-shrink: 0;
   }
   
   .productos-rapidos button { 
     background: #fef08a; 
     border: none; 
-    padding: 0.8rem; 
+    padding: 0.6rem 0.8rem; 
     border-radius: 0.5rem; 
     font-weight: bold; 
     flex-shrink: 0; 
+    white-space: nowrap;
+    font-size: 0.85rem;
+    cursor: pointer;
   }
   
   .carrito-resumen { 
     background: #f4f4f5; 
     padding: 1rem; 
     border-radius: 0.5rem; 
-    margin-bottom: 1rem; 
-    max-height: 250px; 
-    overflow-y: auto; 
+    flex-shrink: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 250px;
+  }
+  
+  .carrito-resumen h3 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1rem;
+  }
+  
+  .cart-list-container {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
   }
   
   .acciones { 
     display: flex; 
     justify-content: space-between; 
     gap: 1rem; 
+    flex-shrink: 0;
+    padding-top: 0.5rem;
+    border-top: 1px solid #e4e4e7;
   }
   
   .acciones button { 
     flex: 1; 
-    padding: 1rem; 
+    padding: 0.9rem; 
     border: none; 
     border-radius: 0.5rem; 
     font-weight: bold; 
@@ -355,6 +391,7 @@ async function eliminarProductoDelMenu(id: number) {
   .item-name { 
     flex: 1; 
     font-weight: 500; 
+    word-break: break-word;
   }
   
   .item-controls { 
@@ -362,6 +399,7 @@ async function eliminarProductoDelMenu(id: number) {
     align-items: center; 
     gap: 0.5rem; 
     margin: 0 1rem; 
+    flex-shrink: 0;
   }
   
   .btn-qty { 
@@ -375,6 +413,7 @@ async function eliminarProductoDelMenu(id: number) {
     display: flex; 
     justify-content: center; 
     align-items: center; 
+    flex-shrink: 0;
   }
   
   .btn-qty:hover { 
@@ -392,14 +431,43 @@ async function eliminarProductoDelMenu(id: number) {
     text-align: right; 
     color: #047857; 
     font-weight: bold; 
+    flex-shrink: 0;
   }
   
   .gran-total { 
     display: flex; 
     justify-content: space-between; 
-    margin-top: 1rem; 
+    margin-top: 0.5rem; 
     padding-top: 0.5rem; 
     border-top: 2px dashed #ccc; 
-    font-size: 1.2rem; 
+    font-size: 1.1rem; 
+  }
+  
+  /* Responsive adjustments for smaller screens */
+  @media (max-width: 480px) {
+    .modal-backdrop {
+      padding: 0.5rem;
+      align-items: flex-end;
+    }
+    
+    .modal-content {
+      max-height: 85vh;
+      padding: 1rem;
+      border-radius: 1rem 1rem 0 0;
+    }
+    
+    .productos-rapidos button {
+      padding: 0.5rem 0.7rem;
+      font-size: 0.8rem;
+    }
+    
+    .acciones button {
+      padding: 0.8rem;
+      font-size: 0.95rem;
+    }
+    
+    .carrito-resumen {
+      max-height: 200px;
+    }
   }
 </style>

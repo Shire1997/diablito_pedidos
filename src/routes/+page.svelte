@@ -1,10 +1,15 @@
 <script lang="ts">
   
   import PaymentModal from '$lib/components/PaymentModal.svelte';
-  import { orderBy, selectedProductFilter, menuProducts } from '$lib/ordersStore';
+  import {
+    orderBy,
+    selectedProductFilter,
+    menuProducts,
+    abrirDetalleOrden,
+    abrirEditarOrden
+  } from '$lib/ordersStore';
   import VistaChef from '$lib/components/VistaChef.svelte';
   import { db, type Order } from '$lib/db';
-  import OrderForm from '$lib/components/OrderForm.svelte';
   import { liveQuery } from 'dexie';
   import ToastContainer from '$lib/components/ToastContainer.svelte';
   import { toast } from '$lib/toast.svelte';
@@ -12,11 +17,7 @@
   let ordenParaCobrar = $state<any| null>(null);  
   let appState = $state({ modo: 'shopper' });
 
-  // Variable de estado para controlar si el modal se muestra o no
-  let mostrarFormulario = $state(false);
   let vistaActual = $state('lista');
-  let ordenEditando = $state<Order | null>(null);
-  let modoFormulario = $state<'crear' | 'editar' | 'detalle'>('editar'); 
   
   let ordenesPendientes = $state<Order[]>([]);
   let ordenesCompletadas = $state<Order[]>([]);
@@ -238,22 +239,17 @@
       });
   });
 
-  function abrirCrear() {
-    ordenEditando = null;
-    modoFormulario = 'crear';
-    mostrarFormulario = true;
+  // ⚠️ NOTA: abrir el formulario (crear/detalle/editar) ahora se maneja
+  // con el store `orderFormState` (ver $lib/ordersStore.ts). El botón
+  // "+ Nueva Orden" y el modal <OrderForm> se renderizan desde
+  // +layout.svelte, fuera del carrusel de paneles, para que no queden
+  // atrapados por el `transform` de `.carrusel-pistas`.
+  function abrirDetalle(order: Order) {
+    abrirDetalleOrden(order);
   }
-  
-  function abrirDetalle(order: Order){
-    ordenEditando = order;
-    modoFormulario = 'detalle';
-    mostrarFormulario = true;
-  }
-  
-  function editarOrden(order: Order){
-    ordenEditando = order;
-    modoFormulario = 'editar';
-    mostrarFormulario = true;
+
+  function editarOrden(order: Order) {
+    abrirEditarOrden(order);
   }
 
   async function cambiarEstado(id: number | undefined, nuevoEstado: 'creada' | 'lista' | 'entregada' | 'cancelada'){
@@ -613,18 +609,6 @@
   {/each}
 </div>
 
-<button class="fab" onclick={abrirCrear}>
-  + Nueva Orden
-</button>
-
-{#if mostrarFormulario}
-  <OrderForm 
-    ordenEditar={ordenEditando} 
-    modo={modoFormulario} 
-    onClose={() => { mostrarFormulario = false; ordenEditando = null; }} 
-  />
-{/if}
-
 <PaymentModal 
   orden={ordenParaCobrar} 
   onclose={() => { ordenParaCobrar = null; }} 
@@ -904,22 +888,4 @@
   .btn-entregar:hover { background: #2563eb !important; }
   
   .etiqueta-roja { color: #ef4444; font-weight: bold; align-self: center; font-size: 0.9rem; }
-
-  /* === BOTÓN FLOTANTE (FAB) === */
-  .fab {
-    position: fixed;
-    bottom: 2rem;
-    right: 2rem;
-    background: #111827;
-    color: white;
-    border-radius: 2rem;
-    padding: 0.8rem 1.5rem;
-    font-size: 1rem;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
-    z-index: 50;
-  }
-  .fab:hover {
-    background: #1f2937;
-    transform: translateY(-2px);
-  }
 </style>
