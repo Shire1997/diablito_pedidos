@@ -1,7 +1,7 @@
 <script lang="ts">
   
   import PaymentModal from '$lib/components/PaymentModal.svelte';
-  import { orderBy, selectedProductFilter, menuProducts } from '$lib/ordersStore';
+  import { orderBy, selectedProductFilter, menuProducts } from '$lib/index';
   import VistaChef from '$lib/components/VistaChef.svelte';
   import { db, type Order } from '$lib/db';
   import OrderForm from '$lib/components/OrderForm.svelte';

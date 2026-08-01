@@ -41,11 +41,43 @@ async function eliminarProductoDelMenu(id: number) {
   let { onClose, ordenEditar = null, modo = 'crear' } = $props();
   let esSoloLectura = $derived(modo === 'detalle');
 
-  let clientName = $state(ordenEditar?.clientName || '');
-  let contact = $state(ordenEditar?.contact || '');
-  let location = $state(ordenEditar?.location || '');
-  let observations = $state(ordenEditar?.observations || '');
-  let details = $state(ordenEditar?.details || '');
+  // 💡 FIX CRÍTICO: En Svelte 5, las variables de estado NO se actualizan
+  // automáticamente cuando cambia una prop. Si editas la orden A, cierras,
+  // y luego abres la orden B, el formulario seguiría mostrando los datos
+  // de la orden A. $effect soluciona esto: se ejecuta cada vez que
+  // ordenEditar cambia de valor (incluyendo null → orden y orden → null).
+  let clientName = $state('');
+  let contact = $state('');
+  let location = $state('');
+  let observations = $state('');
+  let details = $state('');
+  let deliveryDateStr = $state('');
+  let cart = $state<{ productId: string; details: string; name: string; quantity: number; price: number }[]>([]);
+
+  $effect(() => {
+    if (ordenEditar) {
+      clientName = ordenEditar.clientName || '';
+      contact = ordenEditar.contact || '';
+      location = ordenEditar.location || '';
+      observations = ordenEditar.observations || '';
+      
+      const offset = ordenEditar.deliveryAt ? new Date(ordenEditar.deliveryAt).getTimezoneOffset() : 0;
+      const localDate = ordenEditar.deliveryAt 
+        ? new Date(ordenEditar.deliveryAt - (offset * 60 * 1000))
+        : new Date(Date.now() + 30 * 60 * 1000);
+      deliveryDateStr = localDate.toISOString().slice(0, 16);
+      
+      cart = ordenEditar.items ? JSON.parse(JSON.stringify(ordenEditar.items)) : [];
+    } else {
+      // Resetear valores para modo 'crear'
+      clientName = '';
+      contact = '';
+      location = '';
+      observations = '';
+      deliveryDateStr = obtenerFechaPorDefecto(30);
+      cart = [];
+    }
+  });
 
   // Helper for timezone-offset adjusted datetime-local string
   function getLocalISOString(date: Date) {
@@ -59,16 +91,6 @@ async function eliminarProductoDelMenu(id: number) {
     d.setMinutes(d.getMinutes() + minutosExtra);
     return getLocalISOString(d);
   }
-
-  let deliveryDateStr = $state(
-    ordenEditar?.deliveryAt 
-      ? getLocalISOString(new Date(ordenEditar.deliveryAt)) 
-      : obtenerFechaPorDefecto(30)
-  );
-
-  let cart = $state<{ productId: string; details: string; name: string; quantity: number; price: number }[]>(
-    ordenEditar?.items ? JSON.parse(JSON.stringify(ordenEditar.items)) : []
-  );
 
   function agregarAlCarrito(productId: string, name: string, price: number) {
     const itemIndex = cart.findIndex(item => item.productId === productId);
@@ -245,7 +267,7 @@ async function eliminarProductoDelMenu(id: number) {
   }
   
   .modal-backdrop { 
-    position: absolute; 
+    position: fixed; 
     top: 0; 
     left: 0; 
     right: 0; 
@@ -254,9 +276,10 @@ async function eliminarProductoDelMenu(id: number) {
     display: flex; 
     justify-content: center; 
     align-items: center; 
-    z-index: 100; 
+    z-index: 1000; 
     padding: 1rem;
     box-sizing: border-box;
+    overflow-y: auto;
   }
   
   .modal-content { 
@@ -272,6 +295,7 @@ async function eliminarProductoDelMenu(id: number) {
     display: flex;
     flex-direction: column;
     gap: 1rem;
+    margin: auto;
   }
   
   .form-group {
@@ -450,6 +474,7 @@ async function eliminarProductoDelMenu(id: number) {
       max-height: 85vh;
       padding: 1rem;
       border-radius: 1rem 1rem 0 0;
+      margin: auto;
     }
     
     .productos-rapidos button {
@@ -465,5 +490,12 @@ async function eliminarProductoDelMenu(id: number) {
     .carrito-resumen {
       max-height: 200px;
     }
+  }
+  
+  /* Prevenir scroll del body cuando el modal está abierto */
+  :global(body.modal-open) {
+    overflow: hidden;
+    position: fixed;
+    width: 100%;
   }
 </style>

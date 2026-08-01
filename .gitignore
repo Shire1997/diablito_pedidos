@@ -1,14 +1,36 @@
-(src/lib/components/OrderForm.svelte)
 ```
-# Build artifacts
-build/
+# Build outputs
+.svelte-kit/
 # Dependencies
 node_modules/
-# Logs and temp files
-*.log
-*.tmp
-# Environment
+# Environment variables
 .env
 .env.local
 .env.*
+# Editor/IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
+# Logs
+*.log
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+# Testing
+.coverage
+coverage/
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+# OS generated files
+.DS_Store
+Thumbs.db
 ```
