@@ -129,6 +129,19 @@ export class DiablitoDB extends Dexie {
       tasks: '++id, done, createdAt',
       inventoryItems: '++id, name'
     });
+
+    // 💰 v7: Agregamos índices para los campos de pago que PaymentModal.svelte
+    // ya escribe en Dexie. Esto permite búsquedas eficientes por método de pago
+    // y estado de pago en futuros reportes.
+    this.version(7).stores({
+      orders: '++id, status, createdAt, deliveryAt, updatedAt, syncStatus, position, pocketbaseId, paymentMethod, paymentStatus',
+      products: '++id, name, price',
+      filterProducts: 'id, name, enabled',
+      syncQueue: '++id, orderId, action',
+      expenses: '++id, createdAt, category',
+      tasks: '++id, done, createdAt',
+      inventoryItems: '++id, name'
+    });
   }
 }
 
